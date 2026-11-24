@@ -1,0 +1,30 @@
+/* Design Tokens - FPC Campañas & Programa SEPA (ui-ux-pro-max) */
+/* Synchronized with logo-fundacion.png brand identity */
+
+:root {
+  --color-primary: #E1254B;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #AFA099;
+  --color-on-secondary: #181517;
+  --color-accent: #0D7A5F;
+  --color-on-accent: #FFFFFF;
+  --color-background: #FAF8F9;
+  --color-foreground: #181517;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #181517;
+  --color-muted: #F5F3F4;
+  --color-muted-foreground: #5C5356;
+  --color-border: #E6E1E3;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #E1254B;
+  --font-heading: "Plus Jakarta Sans", sans-serif;
+  --font-body: "Atkinson Hyperlegible", sans-serif;
+  --space-xs: 2px;
+  --space-sm: 4px;
+  --space-md: 8px;
+  --space-lg: 12px;
+  --space-xl: 16px;
+  --space-2xl: 24px;
+  --space-3xl: 32px;
+}

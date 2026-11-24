@@ -1,0 +1,763 @@
+/* ==========================================================================
+   Fundación Peruana de Cáncer — Campañas & Programa SEPA
+   Design Direction (frontend-design skill):
+   - Core Palette (6 named hexes):
+     1. FPC Rose Crimson:   #E1254B (Official heart mark & primary clinical action)
+     2. FPC Warm Stone:     #AFA099 (Official F & C letterforms & structural rules)
+     3. Alabaster Canvas:   #F8F6F4 (Quiet clinical paper background)
+     4. Pure Sheet:         #FFFFFF (Primary reading & table surface)
+     5. Deep Obsidian Ink:  #1C1918 (High-legibility clinical text)
+     6. SEPA Forest Green:  #146C54 (Enrolled / confirmed navigation state)
+   - Typography:
+     - Display / Titles: 'Fraunces' (humanist editorial authority, sentence case)
+     - UI & Clinical Tables: 'DM Sans' with tabular-nums for DNIs, dates & counts
+   - Structural Principles:
+     - No generic SaaS card-kit shadows or gradient washes
+     - No ALL-CAPS tracked eyebrows or decorative 01/02/03 badges
+     - Connected clinical pipeline ledger as the signature centerpiece
+   ========================================================================== */
+
+:root {
+  --fpc-crimson: #e1254b;
+  --fpc-crimson-deep: #bd1839;
+  --fpc-crimson-tint: #fdf2f4;
+  --fpc-stone: #afa099;
+  --fpc-stone-deep: #6b5f59;
+  --fpc-canvas: #f8f6f4;
+  --fpc-sheet: #ffffff;
+  --fpc-ink: #1c1918;
+  --fpc-ink-secondary: #57504d;
+  --fpc-sepa-green: #146c54;
+  --fpc-sepa-tint: #eef7f4;
+  --fpc-amber: #b86b11;
+  --fpc-amber-tint: #fdf6ec;
+  --fpc-cobalt: #1e56a0;
+  --fpc-cobalt-tint: #f0f5fc;
+  --fpc-rule: #e6e1dd;
+  --fpc-rule-strong: #d4ccc7;
+
+  /* Compatibility aliases used in inline styles */
+  --fpc-red: var(--fpc-crimson);
+  --fpc-red-dark: var(--fpc-crimson-deep);
+  --fpc-red-soft: var(--fpc-crimson-tint);
+  --fpc-teal: var(--fpc-sepa-green);
+  --fpc-teal-soft: var(--fpc-sepa-tint);
+  --fpc-amber-soft: var(--fpc-amber-tint);
+  --fpc-bg: var(--fpc-canvas);
+  --fpc-surface: var(--fpc-sheet);
+  --fpc-line: var(--fpc-rule);
+  --fpc-muted: var(--fpc-ink-secondary);
+  --color-primary: var(--fpc-crimson);
+  --color-accent: var(--fpc-sepa-green);
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--fpc-canvas);
+  color: var(--fpc-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--fpc-crimson);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   1. Top Masthead & Horizontal Navigation Ribbon
+   ========================================================================== */
+
+.masthead {
+  background: var(--fpc-sheet);
+  border-bottom: 1px solid var(--fpc-rule);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.masthead-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 12px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.masthead-brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.masthead-logo {
+  height: 44px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.masthead-Rule {
+  width: 1px;
+  height: 30px;
+  background: var(--fpc-rule-strong);
+}
+
+.masthead-context {
+  display: flex;
+  flex-direction: column;
+}
+
+.masthead-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fpc-ink);
+  letter-spacing: -0.01em;
+}
+
+.masthead-subtitle {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  color: var(--fpc-ink-secondary);
+}
+
+.masthead-status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sync-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fpc-ink-secondary);
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: var(--fpc-canvas);
+  border: 1px solid var(--fpc-rule);
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fpc-sepa-green);
+}
+
+.operator-badge {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fpc-ink);
+  padding-left: 14px;
+  border-left: 1px solid var(--fpc-rule);
+}
+
+/* Primary Navigation Bar */
+.nav-ribbon {
+  background: var(--fpc-sheet);
+  border-bottom: 1px solid var(--fpc-rule-strong);
+}
+
+.nav-ribbon-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  overflow-x: auto;
+}
+
+.nav-list {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border: none;
+  background: transparent;
+  color: var(--fpc-ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.nav-item:hover {
+  color: var(--fpc-ink);
+}
+
+.nav-item.active {
+  color: var(--fpc-crimson);
+  border-bottom-color: var(--fpc-crimson);
+}
+
+.nav-item-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fpc-ink-secondary);
+  background: var(--fpc-canvas);
+  border: 1px solid var(--fpc-rule);
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+
+.nav-item.active .nav-item-count {
+  background: var(--fpc-crimson-tint);
+  color: var(--fpc-crimson);
+  border-color: #f6cbd4;
+}
+
+/* ==========================================================================
+   2. Workspace Container & Editorial Section Headers
+   ========================================================================== */
+
+.workspace {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 32px 32px 64px;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--fpc-rule);
+  flex-wrap: wrap;
+}
+
+.page-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--fpc-ink);
+  margin: 0 0 6px;
+}
+
+.page-sub {
+  font-size: 14.5px;
+  color: var(--fpc-ink-secondary);
+  margin: 0;
+  max-width: 68ch;
+}
+
+/* ==========================================================================
+   3. Signature Centerpiece: Connected Clinical Referral Pipeline Ledger
+   ========================================================================== */
+
+.clinical-ledger {
+  background: var(--fpc-sheet);
+  border: 1px solid var(--fpc-rule-strong);
+  border-radius: 8px;
+  margin-bottom: 28px;
+  overflow: hidden;
+}
+
+.clinical-ledger-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--fpc-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: #fcfbfa;
+}
+
+.clinical-ledger-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fpc-ink);
+}
+
+.clinical-ledger-desc {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--fpc-ink-secondary);
+}
+
+.pipeline-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-bottom: 1px solid var(--fpc-rule);
+}
+
+.pipeline-stage {
+  padding: 22px 24px;
+  border-right: 1px solid var(--fpc-rule);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--fpc-sheet);
+}
+
+.pipeline-stage:last-child {
+  border-right: none;
+}
+
+.pipeline-stage-alert {
+  background: #fffafa;
+}
+
+.pipeline-stage-enrolled {
+  background: #f7fbf9;
+}
+
+.pipeline-stage-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fpc-ink-secondary);
+  margin-bottom: 10px;
+}
+
+.pipeline-stage-figure {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--fpc-ink);
+  margin-bottom: 8px;
+}
+
+.pipeline-stage-alert .pipeline-stage-figure {
+  color: var(--fpc-crimson);
+}
+
+.pipeline-stage-enrolled .pipeline-stage-figure {
+  color: var(--fpc-sepa-green);
+}
+
+.pipeline-stage-caption {
+  font-size: 12.5px;
+  color: var(--fpc-ink-secondary);
+  line-height: 1.4;
+}
+
+.ledger-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #fcfbfa;
+}
+
+.ledger-metric {
+  padding: 14px 24px;
+  border-right: 1px solid var(--fpc-rule);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ledger-metric:last-child {
+  border-right: none;
+}
+
+.ledger-metric-label {
+  font-size: 13px;
+  color: var(--fpc-ink-secondary);
+}
+
+.ledger-metric-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fpc-ink);
+}
+
+/* ==========================================================================
+   4. Panels, Split Layouts & Clinical Registers (Tables)
+   ========================================================================== */
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.card {
+  background: var(--fpc-sheet);
+  border: 1px solid var(--fpc-rule);
+  border-radius: 8px;
+  padding: 22px 24px;
+}
+
+.card-header-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--fpc-rule);
+}
+
+.card-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--fpc-ink);
+}
+
+.table-wrap {
+  padding: 0;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+th {
+  text-align: left;
+  padding: 12px 16px;
+  background: #faf8f6;
+  border-bottom: 1px solid var(--fpc-rule-strong);
+  color: var(--fpc-ink-secondary);
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--fpc-rule);
+  vertical-align: middle;
+  color: var(--fpc-ink);
+}
+
+tbody tr:hover {
+  background: #fcfaf8;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* ==========================================================================
+   5. Controls: Toolbar, Inputs, Buttons & Semantic Pills
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--fpc-sheet);
+  border: 1px solid var(--fpc-rule);
+  border-radius: 8px;
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  min-height: 38px;
+  border-radius: 6px;
+  border: 1px solid var(--fpc-rule-strong);
+  background: var(--fpc-sheet);
+  color: var(--fpc-ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  transition: border-color 140ms ease;
+}
+
+.toolbar .input,
+.toolbar .select {
+  width: auto;
+  flex: 0 1 auto;
+}
+
+.input:hover,
+.select:hover,
+.textarea:hover {
+  border-color: var(--fpc-stone-deep);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--fpc-crimson);
+  outline: none;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 15px;
+  min-height: 38px;
+  border-radius: 6px;
+  border: 1px solid var(--fpc-rule-strong);
+  background: var(--fpc-sheet);
+  color: var(--fpc-ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.btn:hover {
+  background: var(--fpc-canvas);
+  border-color: var(--fpc-stone-deep);
+}
+
+.btn-primary {
+  background: var(--fpc-crimson);
+  color: #ffffff;
+  border-color: var(--fpc-crimson);
+}
+
+.btn-primary:hover {
+  background: var(--fpc-crimson-deep);
+  border-color: var(--fpc-crimson-deep);
+}
+
+.btn-teal {
+  background: var(--fpc-sepa-green);
+  color: #ffffff;
+  border-color: var(--fpc-sepa-green);
+}
+
+.btn-teal:hover {
+  background: #0e523f;
+  border-color: #0e523f;
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  min-height: 30px;
+  font-size: 12.5px;
+  border-radius: 5px;
+}
+
+/* Clean Rectangular Clinical Tags */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.pill-green {
+  background: var(--fpc-sepa-tint);
+  color: var(--fpc-sepa-green);
+  border: 1px solid #cce6dd;
+}
+
+.pill-gray {
+  background: #f2efed;
+  color: var(--fpc-ink-secondary);
+  border: 1px solid var(--fpc-rule);
+}
+
+.pill-amber {
+  background: var(--fpc-amber-tint);
+  color: var(--fpc-amber);
+  border: 1px solid #f3dec0;
+}
+
+.pill-red {
+  background: var(--fpc-crimson-tint);
+  color: var(--fpc-crimson);
+  border: 1px solid #f7cdd5;
+}
+
+.pill-blue {
+  background: var(--fpc-cobalt-tint);
+  color: var(--fpc-cobalt);
+  border: 1px solid #cfe0f5;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--fpc-canvas);
+  border: 1px solid var(--fpc-rule);
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  margin: 2px;
+}
+
+/* ==========================================================================
+   6. Tabs & Modals
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--fpc-rule-strong);
+  margin-bottom: 20px;
+}
+
+.tab-btn {
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--fpc-ink-secondary);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tab-btn:hover {
+  color: var(--fpc-ink);
+}
+
+.tab-btn.active {
+  color: var(--fpc-crimson);
+  border-bottom-color: var(--fpc-crimson);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 25, 24, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+}
+
+.modal-box {
+  background: var(--fpc-sheet);
+  border: 1px solid var(--fpc-rule-strong);
+  border-radius: 8px;
+  max-width: 920px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 28px;
+  box-shadow: 0 20px 44px rgba(28, 25, 24, 0.18);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fpc-ink);
+}
+
+.file-dropzone {
+  border: 1.5px dashed var(--fpc-rule-strong);
+  border-radius: 8px;
+  padding: 18px 20px;
+  background: var(--fpc-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 1080px) {
+  .pipeline-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ledger-summary-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .masthead-inner,
+  .nav-ribbon-inner,
+  .workspace {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .pipeline-strip,
+  .ledger-summary-bar,
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
