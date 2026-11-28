@@ -14,6 +14,11 @@ export function getWebBootstrap(_req: Request, res: Response) {
   const enColaSepa = store.records.filter((r) => r.sepaStatus === 'SENT').length;
   const enroladosSepa = store.records.filter((r) => r.sepaStatus === 'ENROLLED').length;
 
+  const safeStore = {
+    ...store,
+    usuarios: store.usuarios.map(({ passwordHash: _ph, ...u }) => u),
+  };
+
   return res.json({
     kpis: {
       campanasActivas,
@@ -31,7 +36,7 @@ export function getWebBootstrap(_req: Request, res: Response) {
     },
     ubigeoMapa: mapCatalog.ubigeo,
     totalEstablecimientosMapa: mapCatalog.centros.length,
-    store,
+    store: safeStore,
   });
 }
 

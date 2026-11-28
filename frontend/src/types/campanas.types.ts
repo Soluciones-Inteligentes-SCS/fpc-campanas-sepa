@@ -10,7 +10,16 @@ export type MantenimientoTabKey =
   | 'tipos'
   | 'tamizajes'
   | 'cecos'
-  | 'encuestas';
+  | 'encuestas'
+  | 'seguridad';
+
+export interface AuthUser {
+  id: string;
+  nombre: string;
+  username: string;
+  email: string;
+  rol: 'Administrador' | 'Coordinador' | 'Promotor' | string;
+}
 
 export interface CentroSaludRef {
   id: string;

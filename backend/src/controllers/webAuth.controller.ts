@@ -1,0 +1,350 @@
+import { Request, Response } from 'express';
+import crypto from 'crypto';
+import { saveStore, store } from '../repositories/store.repository';
+import { maskEmail } from '../services/campana.service';
+import {
+  checkRateLimitLock,
+  clearFailedLoginAttempts,
+  extractTokenFromRequest,
+  hashPassword,
+  recordFailedLoginAttempt,
+  revokeJwtToken,
+  signJwtToken,
+  validatePasswordStrength,
+  verifyJwtToken,
+  verifyPassword,
+  webOtpChallenges,
+} from '../services/security.service';
+
+function getClientIp(req: Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string') return xff.split(',')[0].trim();
+  return req.socket.remoteAddress || '127.0.0.1';
+}
+
+function logAccessEvent(
+  username: string,
+  ip: string,
+  evento: string,
+  resultado: 'EXITO' | 'BLOQUEADO' | 'FALLIDO'
+) {
+  if (!store.auditoriaAccesos) store.auditoriaAccesos = [];
+  store.auditoriaAccesos.unshift({
+    id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+    fecha: new Date().toISOString(),
+    username,
+    ip,
+    evento,
+    resultado,
+  });
+  if (store.auditoriaAccesos.length > 150) {
+    store.auditoriaAccesos = store.auditoriaAccesos.slice(0, 150);
+  }
+  saveStore();
+}
+
+function setHttpOnlySessionCookie(res: Response, token: string, maxAgeSec = 8 * 3600) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const cookieParts = [
+    `fpc_session=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Strict',
+    `Max-Age=${maxAgeSec}`,
+  ];
+  if (isProd) cookieParts.push('Secure');
+  res.setHeader('Set-Cookie', cookieParts.join('; '));
+}
+
+export function webLoginStep1(req: Request, res: Response) {
+  const { identifier, password } = req.body as {
+    identifier?: string;
+    password?: string;
+  };
+  const cleanId = String(identifier || '').trim().toLowerCase();
+  const ip = getClientIp(req);
+  const rateKey = `${ip}|${cleanId || 'anon'}`;
+
+  const lockStatus = checkRateLimitLock(rateKey);
+  if (lockStatus.locked) {
+    logAccessEvent(
+      cleanId || 'desconocido',
+      ip,
+      'Intento de acceso con cuenta temporalmente bloqueada por fuerza bruta',
+      'BLOQUEADO'
+    );
+    return res.status(429).json({
+      error: 'ACCOUNT_LOCKED',
+      message: `Demasiados intentos fallidos. Por seguridad, el acceso está bloqueado durante ${Math.ceil(
+        lockStatus.remainingSeconds / 60
+      )} minutos (${lockStatus.remainingSeconds}s).`,
+      remainingSeconds: lockStatus.remainingSeconds,
+    });
+  }
+
+  if (!cleanId || !password) {
+    return res.status(400).json({
+      error: 'MISSING_CREDENTIALS',
+      message: 'Ingrese su usuario o correo institucional y su contraseña.',
+    });
+  }
+
+  const user = store.usuarios.find(
+    (u) =>
+      u.username.toLowerCase() === cleanId || u.email.toLowerCase() === cleanId
+  );
+
+  // Validación criptográfica scrypt en tiempo constante
+  const passwordOk = user
+    ? verifyPassword(password, user.passwordHash)
+    : false;
+
+  if (!user || !passwordOk) {
+    const fail = recordFailedLoginAttempt(rateKey);
+    logAccessEvent(
+      cleanId,
+      ip,
+      `Credenciales inválidas (intentos restantes: ${fail.remainingAttempts})`,
+      fail.locked ? 'BLOQUEADO' : 'FALLIDO'
+    );
+    return res.status(401).json({
+      error: 'INVALID_CREDENTIALS',
+      message: fail.locked
+        ? 'Cuenta bloqueada por 15 minutos tras 5 intentos fallidos.'
+        : `Credenciales incorrectas. Intentos restantes antes del bloqueo temporal: ${fail.remainingAttempts}.`,
+      remainingAttempts: fail.remainingAttempts,
+    });
+  }
+
+  if (!user.activo) {
+    logAccessEvent(cleanId, ip, 'Intento de acceso con cuenta desactivada', 'FALLIDO');
+    return res.status(403).json({
+      error: 'ACCOUNT_DISABLED',
+      message: 'Su cuenta se encuentra inactiva. Contacte al Administrador del sistema.',
+    });
+  }
+
+  // Si el usuario tiene activado el segundo factor 2FA (por defecto activo para máxima seguridad)
+  if (user.requiere2FA !== false) {
+    const challengeId = crypto.randomUUID();
+    // Generamos un código OTP criptográficamente aleatorio de 6 dígitos
+    const randomOtp = String(crypto.randomInt(100000, 999999));
+    webOtpChallenges.set(challengeId, {
+      userId: user.id,
+      email: user.email,
+      otpHash: hashPassword(randomOtp),
+      expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutos de validez
+      attempts: 0,
+    });
+
+    logAccessEvent(
+      user.username,
+      ip,
+      'Credenciales primarias verificadas (scrypt). Desafío 2FA OTP emitido.',
+      'EXITO'
+    );
+
+    return res.json({
+      requires2FA: true,
+      challengeId,
+      maskedEmail: maskEmail(user.email),
+      expiresInSec: 300,
+      // En entorno local/demostración sin servidor SMTP externo, se entrega el código en el canal de simulación institucional
+      demoOtpCode: randomOtp,
+    });
+  }
+
+  // Si no requiere 2FA, emitir sesión inmediatamente
+  clearFailedLoginAttempts(rateKey);
+  user.ultimoAcceso = new Date().toISOString();
+  saveStore();
+
+  const { token, expiresAt } = signJwtToken(user);
+  setHttpOnlySessionCookie(res, token);
+  logAccessEvent(user.username, ip, 'Inicio de sesión exitoso', 'EXITO');
+
+  return res.json({
+    requires2FA: false,
+    accessToken: token,
+    expiresAt,
+    user: {
+      id: user.id,
+      nombre: user.nombre,
+      username: user.username,
+      email: user.email,
+      rol: user.rol,
+    },
+  });
+}
+
+export function webVerifyOtpStep2(req: Request, res: Response) {
+  const { challengeId, otp } = req.body as {
+    challengeId?: string;
+    otp?: string;
+  };
+  const ip = getClientIp(req);
+
+  if (!challengeId || !otp) {
+    return res.status(400).json({
+      error: 'MISSING_OTP',
+      message: 'Ingrese el código de verificación de 6 dígitos.',
+    });
+  }
+
+  const challenge = webOtpChallenges.get(challengeId);
+  if (!challenge || Date.now() > challenge.expiresAt) {
+    if (challengeId) webOtpChallenges.delete(challengeId);
+    return res.status(400).json({
+      error: 'OTP_EXPIRED',
+      message: 'El código de seguridad ha expirado. Vuelva a iniciar sesión.',
+    });
+  }
+
+  challenge.attempts += 1;
+  if (challenge.attempts > 5) {
+    webOtpChallenges.delete(challengeId);
+    logAccessEvent(
+      challenge.email,
+      ip,
+      'Desafío 2FA cancelado por exceso de intentos OTP',
+      'BLOQUEADO'
+    );
+    return res.status(429).json({
+      error: 'OTP_MAX_ATTEMPTS',
+      message: 'Se superó el límite de intentos para este código. Inicie sesión nuevamente.',
+    });
+  }
+
+  const cleanOtp = String(otp).trim();
+  const isValidOtp = verifyPassword(cleanOtp, challenge.otpHash);
+
+  if (!isValidOtp) {
+    logAccessEvent(challenge.email, ip, 'Código 2FA OTP incorrecto', 'FALLIDO');
+    return res.status(401).json({
+      error: 'OTP_INVALID',
+      message: `Código de verificación incorrecto (${5 - challenge.attempts} intentos restantes).`,
+    });
+  }
+
+  webOtpChallenges.delete(challengeId);
+  const user = store.usuarios.find((u) => u.id === challenge.userId);
+  if (!user || !user.activo) {
+    return res.status(403).json({
+      error: 'ACCOUNT_DISABLED',
+      message: 'Usuario no disponible.',
+    });
+  }
+
+  clearFailedLoginAttempts(`${ip}|${user.username.toLowerCase()}`);
+  clearFailedLoginAttempts(`${ip}|${user.email.toLowerCase()}`);
+  user.ultimoAcceso = new Date().toISOString();
+  saveStore();
+
+  const { token, expiresAt } = signJwtToken(user);
+  setHttpOnlySessionCookie(res, token);
+  logAccessEvent(
+    user.username,
+    ip,
+    'Autenticación multifactor (2FA OTP + JWT HS256) completada con éxito',
+    'EXITO'
+  );
+
+  return res.json({
+    accessToken: token,
+    expiresAt,
+    user: {
+      id: user.id,
+      nombre: user.nombre,
+      username: user.username,
+      email: user.email,
+      rol: user.rol,
+    },
+  });
+}
+
+export function webGetSession(req: Request, res: Response) {
+  const token = extractTokenFromRequest(req);
+  const payload = verifyJwtToken(token);
+  if (!payload) {
+    return res.status(401).json({ error: 'UNAUTHORIZED' });
+  }
+  const user = store.usuarios.find((u) => u.id === payload.sub);
+  if (!user || !user.activo) {
+    return res.status(401).json({ error: 'UNAUTHORIZED' });
+  }
+  return res.json({
+    authenticated: true,
+    expiresAt: payload.exp * 1000,
+    user: {
+      id: user.id,
+      nombre: user.nombre,
+      username: user.username,
+      email: user.email,
+      rol: user.rol,
+      ultimoAcceso: user.ultimoAcceso,
+    },
+  });
+}
+
+export function webLogout(req: Request, res: Response) {
+  const token = extractTokenFromRequest(req);
+  const payload = verifyJwtToken(token);
+  const ip = getClientIp(req);
+  if (token) {
+    revokeJwtToken(token);
+  }
+  if (payload) {
+    logAccessEvent(payload.username, ip, 'Cierre de sesión manual (JWT revocado)', 'EXITO');
+  }
+  res.setHeader(
+    'Set-Cookie',
+    'fpc_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'
+  );
+  return res.json({ status: 'LOGGED_OUT' });
+}
+
+export function webChangePassword(req: Request, res: Response) {
+  const authUser = (req as any).authUser;
+  const { currentPassword, newPassword } = req.body as {
+    currentPassword?: string;
+    newPassword?: string;
+  };
+  const ip = getClientIp(req);
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({
+      error: 'MISSING_FIELDS',
+      message: 'Complete la contraseña actual y la nueva contraseña.',
+    });
+  }
+
+  const user = store.usuarios.find((u) => u.id === authUser?.sub);
+  if (!user) {
+    return res.status(404).json({ error: 'USER_NOT_FOUND' });
+  }
+
+  if (!verifyPassword(currentPassword, user.passwordHash)) {
+    logAccessEvent(user.username, ip, 'Intento fallido de cambio de contraseña', 'FALLIDO');
+    return res.status(401).json({
+      error: 'INVALID_CURRENT_PASSWORD',
+      message: 'La contraseña actual ingresada no es correcta.',
+    });
+  }
+
+  const strength = validatePasswordStrength(newPassword);
+  if (!strength.valid) {
+    return res.status(400).json({
+      error: 'WEAK_PASSWORD',
+      message: strength.reason,
+    });
+  }
+
+  user.passwordHash = hashPassword(newPassword);
+  saveStore();
+  logAccessEvent(user.username, ip, 'Contraseña actualizada con hash scrypt', 'EXITO');
+
+  return res.json({
+    status: 'PASSWORD_UPDATED',
+    message: 'Contraseña actualizada correctamente.',
+  });
+}

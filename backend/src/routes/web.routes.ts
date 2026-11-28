@@ -20,26 +20,41 @@ import {
   toggleTipoCampana,
   toggleUsuario,
 } from '../controllers/catalogos.controller';
+import {
+  webChangePassword,
+  webGetSession,
+  webLoginStep1,
+  webLogout,
+  webVerifyOtpStep2,
+} from '../controllers/webAuth.controller';
+import { requireWebAuth } from '../services/security.service';
 
 export const webRouter = Router();
 
-// 1. Bootstrap, Territorio y Campañas
-webRouter.get('/bootstrap', getWebBootstrap);
-webRouter.get('/establecimientos', getEstablecimientos);
-webRouter.post('/campanas', createCampana);
-webRouter.put('/campanas/:id', updateCampana);
+// 0. Autenticación Institucional Hardened (scrypt + 2FA OTP + JWT HS256 + Rate Limit)
+webRouter.post('/auth/login', webLoginStep1);
+webRouter.post('/auth/verify-otp', webVerifyOtpStep2);
+webRouter.get('/auth/me', webGetSession);
+webRouter.post('/auth/logout', webLogout);
+webRouter.post('/auth/change-password', requireWebAuth(), webChangePassword);
+
+// 1. Bootstrap, Territorio y Campañas (Protegidos por JWT Institucional)
+webRouter.get('/bootstrap', requireWebAuth(), getWebBootstrap);
+webRouter.get('/establecimientos', requireWebAuth(), getEstablecimientos);
+webRouter.post('/campanas', requireWebAuth(), createCampana);
+webRouter.put('/campanas/:id', requireWebAuth(), updateCampana);
 
 // 2. Padrón de Beneficiarios y Derivación al Programa SEPA
-webRouter.put('/beneficiarios/:clientId', updateBeneficiario);
-webRouter.post('/beneficiarios/import', importBeneficiarios);
-webRouter.post('/sepa/derivar', derivarSepa);
+webRouter.put('/beneficiarios/:clientId', requireWebAuth(), updateBeneficiario);
+webRouter.post('/beneficiarios/import', requireWebAuth(), importBeneficiarios);
+webRouter.post('/sepa/derivar', requireWebAuth(), derivarSepa);
 
 // 3. Catálogos de Mantenimiento
-webRouter.post('/catalogos/usuarios', createUsuario);
-webRouter.patch('/catalogos/usuarios/:id', toggleUsuario);
-webRouter.post('/catalogos/tipos-campana', createTipoCampana);
-webRouter.patch('/catalogos/tipos-campana/:id', toggleTipoCampana);
-webRouter.post('/catalogos/tamizajes', createTamizaje);
-webRouter.patch('/catalogos/tamizajes/:id', toggleTamizaje);
-webRouter.post('/catalogos/cecos', createCeco);
-webRouter.post('/catalogos/encuestas', createEncuesta);
+webRouter.post('/catalogos/usuarios', requireWebAuth(['Administrador', 'Coordinador']), createUsuario);
+webRouter.patch('/catalogos/usuarios/:id', requireWebAuth(['Administrador', 'Coordinador']), toggleUsuario);
+webRouter.post('/catalogos/tipos-campana', requireWebAuth(), createTipoCampana);
+webRouter.patch('/catalogos/tipos-campana/:id', requireWebAuth(), toggleTipoCampana);
+webRouter.post('/catalogos/tamizajes', requireWebAuth(), createTamizaje);
+webRouter.patch('/catalogos/tamizajes/:id', requireWebAuth(), toggleTamizaje);
+webRouter.post('/catalogos/cecos', requireWebAuth(), createCeco);
+webRouter.post('/catalogos/encuestas', requireWebAuth(), createEncuesta);

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { MantenimientoTabKey } from '../../types/campanas.types';
-import { API_BASE } from '../../services/campanasApi';
+import { API_BASE, apiChangePassword, authFetch } from '../../services/campanasApi';
 
 interface MantenimientoViewProps {
   store: any;
@@ -16,8 +16,16 @@ export function MantenimientoView({
     nombre: '',
     username: '',
     rol: 'Promotor',
+    password: '',
     activo: true,
   });
+  const [pwdForm, setPwdForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+  });
+  const [pwdMsg, setPwdMsg] = useState<{ text: string; isError: boolean } | null>(
+    null
+  );
   const [newTipoCamp, setNewTipoCamp] = useState('');
   const [newTamizaje, setNewTamizaje] = useState({ nombre: '', subdetalles: '' });
   const [newCeco, setNewCeco] = useState({ codigo: '', proyecto: '', descripcion: '' });
@@ -69,6 +77,12 @@ export function MantenimientoView({
         >
           Tipos de encuesta
         </button>
+        <button
+          className={`tab-btn ${mantTab === 'seguridad' ? 'active' : ''}`}
+          onClick={() => setMantTab('seguridad')}
+        >
+          Seguridad y auditoría
+        </button>
       </div>
 
       {mantTab === 'usuarios' && (
@@ -108,11 +122,23 @@ export function MantenimientoView({
                   <option value="Promotor">Promotor</option>
                 </select>
               </div>
+              <div className="form-group">
+                <label>Contraseña inicial (se cifra con scrypt + salt)</label>
+                <input
+                  type="password"
+                  className="input"
+                  placeholder="Dejar en blanco para usar FpcSepa2026!"
+                  value={newUser.password}
+                  onChange={(e) =>
+                    setNewUser({ ...newUser, password: e.target.value })
+                  }
+                />
+              </div>
               <button
                 className="btn btn-primary"
                 onClick={async () => {
                   if (!newUser.nombre || !newUser.username) return;
-                  await fetch(`${API_BASE}/api/web/catalogos/usuarios`, {
+                  await authFetch(`${API_BASE}/api/web/catalogos/usuarios`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(newUser),
@@ -121,6 +147,7 @@ export function MantenimientoView({
                     nombre: '',
                     username: '',
                     rol: 'Promotor',
+                    password: '',
                     activo: true,
                   });
                   fetchBootstrap();
@@ -138,6 +165,7 @@ export function MantenimientoView({
                   <th>Nombre</th>
                   <th>Usuario</th>
                   <th>Rol</th>
+                  <th>2FA</th>
                   <th>Activo</th>
                 </tr>
               </thead>
@@ -148,11 +176,22 @@ export function MantenimientoView({
                     <td>{u.username}</td>
                     <td>{u.rol}</td>
                     <td>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: '#0D6B58',
+                        }}
+                      >
+                        Activo (OTP)
+                      </span>
+                    </td>
+                    <td>
                       <input
                         type="checkbox"
                         checked={u.activo}
                         onChange={async (e) => {
-                          await fetch(
+                          await authFetch(
                             `${API_BASE}/api/web/catalogos/usuarios/${u.id}`,
                             {
                               method: 'PATCH',
@@ -191,7 +230,7 @@ export function MantenimientoView({
                 className="btn btn-primary"
                 onClick={async () => {
                   if (!newTipoCamp.trim()) return;
-                  await fetch(`${API_BASE}/api/web/catalogos/tipos-campana`, {
+                  await authFetch(`${API_BASE}/api/web/catalogos/tipos-campana`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ nombre: newTipoCamp.trim() }),
@@ -221,7 +260,7 @@ export function MantenimientoView({
                         type="checkbox"
                         checked={t.activo}
                         onChange={async (e) => {
-                          await fetch(
+                          await authFetch(
                             `${API_BASE}/api/web/catalogos/tipos-campana/${t.id}`,
                             {
                               method: 'PATCH',
@@ -271,7 +310,7 @@ export function MantenimientoView({
                 className="btn btn-primary"
                 onClick={async () => {
                   if (!newTamizaje.nombre.trim()) return;
-                  await fetch(`${API_BASE}/api/web/catalogos/tamizajes`, {
+                  await authFetch(`${API_BASE}/api/web/catalogos/tamizajes`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -311,7 +350,7 @@ export function MantenimientoView({
                         type="checkbox"
                         checked={ct.activo}
                         onChange={async (e) => {
-                          await fetch(
+                          await authFetch(
                             `${API_BASE}/api/web/catalogos/tamizajes/${ct.id}`,
                             {
                               method: 'PATCH',
@@ -364,7 +403,7 @@ export function MantenimientoView({
                 className="btn btn-primary"
                 onClick={async () => {
                   if (!newCeco.codigo || !newCeco.proyecto) return;
-                  await fetch(`${API_BASE}/api/web/catalogos/cecos`, {
+                  await authFetch(`${API_BASE}/api/web/catalogos/cecos`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(newCeco),
@@ -444,7 +483,7 @@ export function MantenimientoView({
                           : ['Sí', 'No'],
                       };
                     });
-                  await fetch(`${API_BASE}/api/web/catalogos/encuestas`, {
+                  await authFetch(`${API_BASE}/api/web/catalogos/encuestas`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -486,6 +525,154 @@ export function MantenimientoView({
                 </ol>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {mantTab === 'seguridad' && (
+        <div className="two-col">
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Cambiar contraseña institucional</h3>
+            <p style={{ fontSize: 12.5, color: 'var(--fpc-muted)' }}>
+              Política OWASP ASVS: mínimo 10 caracteres, mayúsculas, minúsculas,
+              números y símbolo especial. Almacenamiento con KDF <code>scrypt</code> +
+              Salt de 128 bits.
+            </p>
+            {pwdMsg && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 6,
+                  marginBottom: 12,
+                  fontSize: 12.5,
+                  background: pwdMsg.isError ? '#FEF2F2' : '#ECFDF5',
+                  color: pwdMsg.isError ? '#B42318' : '#0D6B58',
+                  border: `1px solid ${pwdMsg.isError ? '#FECACA' : '#A7F3D0'}`,
+                }}
+              >
+                {pwdMsg.text}
+              </div>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="form-group">
+                <label>Contraseña actual</label>
+                <input
+                  type="password"
+                  className="input"
+                  value={pwdForm.currentPassword}
+                  onChange={(e) =>
+                    setPwdForm({ ...pwdForm, currentPassword: e.target.value })
+                  }
+                />
+              </div>
+              <div className="form-group">
+                <label>Nueva contraseña robusta</label>
+                <input
+                  type="password"
+                  className="input"
+                  placeholder="Ej. FpcSeguridad2026#!"
+                  value={pwdForm.newPassword}
+                  onChange={(e) =>
+                    setPwdForm({ ...pwdForm, newPassword: e.target.value })
+                  }
+                />
+              </div>
+              <button
+                className="btn btn-primary"
+                onClick={async () => {
+                  setPwdMsg(null);
+                  const res = await apiChangePassword(
+                    pwdForm.currentPassword,
+                    pwdForm.newPassword
+                  );
+                  if (!res.ok) {
+                    setPwdMsg({
+                      text:
+                        res.data?.message ||
+                        'No se pudo actualizar la contraseña.',
+                      isError: true,
+                    });
+                    return;
+                  }
+                  setPwdForm({ currentPassword: '', newPassword: '' });
+                  setPwdMsg({
+                    text:
+                      res.data?.message ||
+                      'Contraseña actualizada con hash scrypt.',
+                    isError: false,
+                  });
+                }}
+              >
+                Actualizar contraseña
+              </button>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>
+              Bitácora de Auditoría de Accesos y Defensa Anti-Fuerza Bruta
+            </h3>
+            <p style={{ fontSize: 12.5, color: 'var(--fpc-muted)' }}>
+              Registro en tiempo real de inicios de sesión, desafíos 2FA y
+              bloqueos por intentos fallidos.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha / Hora</th>
+                  <th>Usuario</th>
+                  <th>IP</th>
+                  <th>Evento</th>
+                  <th>Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(store.auditoriaAccesos || []).slice(0, 15).map((ev: any) => (
+                  <tr key={ev.id}>
+                    <td style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}>
+                      {new Date(ev.fecha).toLocaleString('es-PE')}
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{ev.username}</td>
+                    <td style={{ fontFamily: 'monospace', fontSize: 11.5 }}>
+                      {ev.ip}
+                    </td>
+                    <td>
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 4,
+                          background:
+                            ev.evento === 'LOGIN_SUCCESS'
+                              ? '#E6F4F0'
+                              : ev.evento === 'LOGIN_STEP1_OTP_ISSUED'
+                              ? '#F2EFE9'
+                              : '#FEF2F2',
+                          color:
+                            ev.evento === 'LOGIN_SUCCESS'
+                              ? '#0D6B58'
+                              : ev.evento === 'LOGIN_STEP1_OTP_ISSUED'
+                              ? '#57534E'
+                              : '#B42318',
+                        }}
+                      >
+                        {ev.evento}
+                      </span>
+                    </td>
+                    <td style={{ fontSize: 12 }}>{ev.detalle}</td>
+                  </tr>
+                ))}
+                {(!store.auditoriaAccesos ||
+                  store.auditoriaAccesos.length === 0) && (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', fontSize: 12.5 }}>
+                      Sin eventos registrados aún.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

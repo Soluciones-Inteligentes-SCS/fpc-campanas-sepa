@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { ImportStatusMessage, ViewKey } from '../types/campanas.types';
+import { AuthUser, ImportStatusMessage, ViewKey } from '../types/campanas.types';
 import {
   FALLBACK_UBIGEO,
   normGeo,
@@ -17,7 +17,11 @@ import {
   API_BASE,
   apiFetchBootstrap,
   apiFetchEstablecimientos,
+  apiGetSession,
+  apiLogout,
+  authFetch,
 } from '../services/campanasApi';
+import { LoginView } from '../components/auth/LoginView';
 import { HeaderMasthead } from '../components/layout/HeaderMasthead';
 import { DashboardView } from '../components/views/DashboardView';
 import { CampanasView } from '../components/views/CampanasView';
@@ -31,6 +35,8 @@ import { BeneficiarioEditModal } from '../components/modals/BeneficiarioEditModa
 import { ImportBeneficiariosModal } from '../components/modals/ImportBeneficiariosModal';
 
 export default function FpcCampanasPortal() {
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [activeView, setActiveView] = useState<ViewKey>('dashboard');
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
@@ -66,8 +72,12 @@ export default function FpcCampanasPortal() {
     try {
       const json = await apiFetchBootstrap();
       setData(json);
-    } catch (e) {
-      console.error('Error connecting to backend:', e);
+    } catch (e: any) {
+      if (e?.message === 'UNAUTHORIZED') {
+        setAuthUser(null);
+      } else {
+        console.error('Error connecting to backend:', e);
+      }
     } finally {
       setLoading(false);
     }
@@ -88,7 +98,20 @@ export default function FpcCampanasPortal() {
   }
 
   useEffect(() => {
-    fetchBootstrap();
+    (async () => {
+      try {
+        const session = await apiGetSession();
+        if (session?.authenticated && session?.user) {
+          setAuthUser(session.user);
+          await fetchBootstrap();
+        }
+      } catch {
+        // Not authenticated
+      } finally {
+        setAuthChecking(false);
+        setLoading(false);
+      }
+    })();
   }, []);
 
   const store = data?.store;
@@ -351,7 +374,7 @@ export default function FpcCampanasPortal() {
       : `${API_BASE}/api/web/campanas/${editingCampana.id}`;
     const method = editingCampana.isNew ? 'POST' : 'PUT';
 
-    await fetch(url, {
+    await authFetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(editingCampana),
@@ -368,7 +391,7 @@ export default function FpcCampanasPortal() {
       );
       return;
     }
-    await fetch(`${API_BASE}/api/web/sepa/derivar`, {
+    await authFetch(`${API_BASE}/api/web/sepa/derivar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clientIds: selectedSepaIds, targetStatus }),
@@ -379,7 +402,7 @@ export default function FpcCampanasPortal() {
 
   async function saveEditedRecord() {
     if (!editingRecord) return;
-    await fetch(`${API_BASE}/api/web/beneficiarios/${editingRecord.clientId}`, {
+    await authFetch(`${API_BASE}/api/web/beneficiarios/${editingRecord.clientId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(editingRecord),
@@ -507,7 +530,7 @@ export default function FpcCampanasPortal() {
         ? store?.campanas?.[0]?.id || 'CAM-026'
         : filtroCampanaBen;
 
-    await fetch(`${API_BASE}/api/web/beneficiarios/import`, {
+    await authFetch(`${API_BASE}/api/web/beneficiarios/import`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -520,6 +543,26 @@ export default function FpcCampanasPortal() {
     setImportFileName('');
     setImportStatusMsg(null);
     await fetchBootstrap();
+  }
+
+  if (authChecking) {
+    return (
+      <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
+        Verificando sesión de seguridad FPC...
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <LoginView
+        onLoginSuccess={async (user) => {
+          setAuthUser(user);
+          setLoading(true);
+          await fetchBootstrap();
+        }}
+      />
+    );
   }
 
   if (loading || !store) {
@@ -549,6 +592,12 @@ export default function FpcCampanasPortal() {
         setActiveView={setActiveView}
         campanas={store.campanas}
         records={store.records}
+        currentUser={authUser}
+        onLogout={async () => {
+          await apiLogout();
+          setAuthUser(null);
+          setData(null);
+        }}
       />
 
       <main className="workspace">

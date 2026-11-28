@@ -4,11 +4,18 @@ import swaggerUi from 'swagger-ui-express';
 import { openApiSpec } from './openapi';
 import { mobileRouter } from './routes/mobile.routes';
 import { webRouter } from './routes/web.routes';
+import { securityHeadersMiddleware } from './services/security.service';
 
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
 
-app.use(cors());
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+  })
+);
+app.use(securityHeadersMiddleware);
 app.use(express.json({ limit: '15mb' }));
 app.use(express.raw({ type: ['image/png', 'audio/*', 'application/octet-stream'], limit: '15mb' }));
 

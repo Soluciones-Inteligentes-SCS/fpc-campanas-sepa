@@ -101,6 +101,17 @@ export interface StoreState {
     email: string;
     rol: 'Administrador' | 'Coordinador' | 'Promotor';
     activo: boolean;
+    passwordHash?: string;
+    requiere2FA?: boolean;
+    ultimoAcceso?: string | null;
+  }[];
+  auditoriaAccesos?: {
+    id: string;
+    fecha: string;
+    username: string;
+    ip: string;
+    evento: string;
+    resultado: 'EXITO' | 'BLOQUEADO' | 'FALLIDO';
   }[];
   tiposCampana: {
     id: number;

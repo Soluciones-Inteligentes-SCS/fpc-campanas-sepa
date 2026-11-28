@@ -1,9 +1,14 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import { saveStore, store } from '../repositories/store.repository';
+import { hashPassword } from '../services/security.service';
 
 export function createUsuario(req: Request, res: Response) {
-  const { nombre, username, rol, activo } = req.body;
+  const { nombre, username, rol, activo, password } = req.body;
+  const rawPassword =
+    typeof password === 'string' && password.trim().length >= 8
+      ? password.trim()
+      : 'FpcSepa2026!';
   const nuevo = {
     id: `u-${crypto.randomUUID().slice(0, 6)}`,
     nombre,
@@ -11,10 +16,14 @@ export function createUsuario(req: Request, res: Response) {
     email: username.includes('@') ? username : `${username}@fpc.pe`,
     rol: rol || 'Promotor',
     activo: activo ?? true,
+    passwordHash: hashPassword(rawPassword),
+    requiere2FA: true,
+    ultimoAcceso: null,
   };
   store.usuarios.push(nuevo);
   saveStore();
-  return res.status(201).json(nuevo);
+  const { passwordHash: _omitted, ...safeUser } = nuevo;
+  return res.status(201).json(safeUser);
 }
 
 export function toggleUsuario(req: Request, res: Response) {
@@ -22,7 +31,8 @@ export function toggleUsuario(req: Request, res: Response) {
   if (!u) return res.status(404).json({ error: 'NOT_FOUND' });
   u.activo = Boolean(req.body.activo);
   saveStore();
-  return res.json(u);
+  const { passwordHash: _omitted, ...safeUser } = u;
+  return res.json(safeUser);
 }
 
 export function createTipoCampana(req: Request, res: Response) {

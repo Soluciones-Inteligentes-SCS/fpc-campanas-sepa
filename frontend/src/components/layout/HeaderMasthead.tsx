@@ -1,11 +1,13 @@
 import React from 'react';
-import { ViewKey } from '../../types/campanas.types';
+import { AuthUser, ViewKey } from '../../types/campanas.types';
 
 interface HeaderMastheadProps {
   activeView: ViewKey;
   setActiveView: (view: ViewKey) => void;
   campanas: any[];
   records: any[];
+  currentUser: AuthUser | null;
+  onLogout: () => void;
 }
 
 export function HeaderMasthead({
@@ -13,6 +15,8 @@ export function HeaderMasthead({
   setActiveView,
   campanas,
   records,
+  currentUser,
+  onLogout,
 }: HeaderMastheadProps) {
   return (
     <header className="masthead">
@@ -42,7 +46,31 @@ export function HeaderMasthead({
               campañas activas en aplicativo móvil
             </span>
           </div>
-          <span className="operator-badge">Coordinación FPC</span>
+          {currentUser ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className="operator-badge" title={currentUser.email}>
+                {currentUser.nombre} · {currentUser.rol}
+              </span>
+              <button
+                type="button"
+                onClick={onLogout}
+                style={{
+                  background: 'rgba(217, 30, 73, 0.18)',
+                  color: '#FECDD3',
+                  border: '1px solid rgba(217, 30, 73, 0.45)',
+                  borderRadius: 4,
+                  padding: '4px 10px',
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Cerrar sesión
+              </button>
+            </div>
+          ) : (
+            <span className="operator-badge">Coordinación FPC</span>
+          )}
         </div>
       </div>
 

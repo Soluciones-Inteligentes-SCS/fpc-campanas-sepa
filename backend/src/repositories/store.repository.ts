@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { initialSeedState, StoreState } from '../seed-data';
+import { hashPassword } from '../services/security.service';
 
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
@@ -48,6 +49,19 @@ function sanitizeStore(state: StoreState): StoreState {
   state.campanas = (state.campanas || []).filter(
     (c) => !/aasasa/i.test(c.nombre) && !/^camapaña/i.test(c.nombre)
   );
+  // Asegura que todos los usuarios tengan su hash criptográfico scrypt inicializado
+  const defaultHash = hashPassword('FpcSepa2026!');
+  for (const u of state.usuarios || []) {
+    if (!u.passwordHash || !u.passwordHash.startsWith('scrypt$')) {
+      u.passwordHash = defaultHash;
+    }
+    if (u.requiere2FA === undefined) {
+      u.requiere2FA = true;
+    }
+  }
+  if (!state.auditoriaAccesos) {
+    state.auditoriaAccesos = [];
+  }
   return state;
 }
 
