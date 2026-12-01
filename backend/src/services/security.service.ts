@@ -42,6 +42,36 @@ export const webOtpChallenges = new Map<
   }
 >();
 
+// Desafíos de recuperación de contraseña por correo (Forgot Password)
+export const passwordResetChallenges = new Map<
+  string,
+  {
+    userId: string;
+    email: string;
+    otpHash: string;
+    expiresAt: number;
+    attempts: number;
+  }
+>();
+
+/**
+ * Genera un token aleatorio URL-safe de 256 bits y su hash SHA-256 para enlaces de activación
+ */
+export function generateInviteSetupToken(): {
+  rawToken: string;
+  tokenHash: string;
+  expiresAt: number;
+} {
+  const rawToken = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = Date.now() + 48 * 60 * 60 * 1000; // 48 horas de vigencia
+  return { rawToken, tokenHash, expiresAt };
+}
+
+export function hashSetupToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
 /**
  * Genera un hash de contraseña con PBKDF2 / scrypt + salt aleatorio de 16 bytes
  * Formato: scrypt$<salt_hex>$<derived_key_hex>

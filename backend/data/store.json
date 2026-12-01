@@ -6,7 +6,11 @@
       "username": "rosa.medina",
       "email": "rosa.medina@fpc.pe",
       "rol": "Administrador",
-      "activo": true
+      "activo": true,
+      "passwordHash": "scrypt$0a127c7b0c3b6368282aa4e04e7fb1d4$b6c79eaf3ec8f93fae486865b5400d73b56f44255ad218acc943b665fce34e45290ebf57a022fd86b44928acd7c96a8f7cadc4b2633a68bbce515156891969f5",
+      "requiere2FA": true,
+      "ultimoAcceso": "2026-11-28T18:35:29.828Z",
+      "estadoCuenta": "ACTIVA"
     },
     {
       "id": "u-002",
@@ -14,7 +18,10 @@
       "username": "cquispe",
       "email": "cquispe@fpc.pe",
       "rol": "Coordinador",
-      "activo": true
+      "activo": true,
+      "passwordHash": "scrypt$0a127c7b0c3b6368282aa4e04e7fb1d4$b6c79eaf3ec8f93fae486865b5400d73b56f44255ad218acc943b665fce34e45290ebf57a022fd86b44928acd7c96a8f7cadc4b2633a68bbce515156891969f5",
+      "requiere2FA": true,
+      "estadoCuenta": "ACTIVA"
     },
     {
       "id": "u-003",
@@ -22,7 +29,10 @@
       "username": "efarfan",
       "email": "efarfan@fpc.pe",
       "rol": "Promotor",
-      "activo": true
+      "activo": true,
+      "passwordHash": "scrypt$0a127c7b0c3b6368282aa4e04e7fb1d4$b6c79eaf3ec8f93fae486865b5400d73b56f44255ad218acc943b665fce34e45290ebf57a022fd86b44928acd7c96a8f7cadc4b2633a68bbce515156891969f5",
+      "requiere2FA": true,
+      "estadoCuenta": "ACTIVA"
     },
     {
       "id": "u-004",
@@ -30,7 +40,10 @@
       "username": "lparedes",
       "email": "lparedes@fpc.pe",
       "rol": "Promotor",
-      "activo": false
+      "activo": false,
+      "passwordHash": "scrypt$0a127c7b0c3b6368282aa4e04e7fb1d4$b6c79eaf3ec8f93fae486865b5400d73b56f44255ad218acc943b665fce34e45290ebf57a022fd86b44928acd7c96a8f7cadc4b2633a68bbce515156891969f5",
+      "requiere2FA": true,
+      "estadoCuenta": "ACTIVA"
     },
     {
       "id": "u-783419",
@@ -38,7 +51,24 @@
       "username": "jaffet@gmail.com",
       "email": "jaffet@gmail.com",
       "rol": "Administrador",
-      "activo": true
+      "activo": true,
+      "passwordHash": "scrypt$0a127c7b0c3b6368282aa4e04e7fb1d4$b6c79eaf3ec8f93fae486865b5400d73b56f44255ad218acc943b665fce34e45290ebf57a022fd86b44928acd7c96a8f7cadc4b2633a68bbce515156891969f5",
+      "requiere2FA": true,
+      "estadoCuenta": "ACTIVA"
+    },
+    {
+      "id": "u-7b7025",
+      "nombre": "jaffet josue",
+      "username": "jjry1306",
+      "email": "jjry1306@gmail.com",
+      "rol": "Coordinador",
+      "activo": true,
+      "passwordHash": "scrypt$5eb3d41c28ea6b335357011726658655$b6bbf2308b8df69febd2b735282cff03a6b2cf09fa83bba8e9fa647f443b7042f3a7faeb487d8198acb6f457f39004d1d97e4bbe63caaefce8b387c8bcdf7e1c",
+      "requiere2FA": true,
+      "ultimoAcceso": "2026-11-28T18:40:42.151Z",
+      "estadoCuenta": "ACTIVA",
+      "setupTokenHash": null,
+      "setupTokenExpiresAt": null
     }
   ],
   "tiposCampana": [
@@ -2304,6 +2334,120 @@
       "deviceId": "android-fpc-sjl-01",
       "openedAt": "2026-09-12T08:00:00Z",
       "closedAt": "2026-09-12T17:00:00Z"
+    }
+  ],
+  "auditoriaAccesos": [
+    {
+      "id": "aud-1e95a5a5",
+      "fecha": "2026-11-28T18:40:42.155Z",
+      "username": "jjry1306",
+      "ip": "::1",
+      "evento": "Autenticación multifactor (2FA OTP + JWT HS256) completada con éxito",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-70b68ea0",
+      "fecha": "2026-11-28T18:40:38.634Z",
+      "username": "jjry1306",
+      "ip": "::1",
+      "evento": "Credenciales primarias verificadas (scrypt). Desafío 2FA OTP emitido.",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-fad53230",
+      "fecha": "2026-11-28T18:40:26.135Z",
+      "username": "jjry1306",
+      "ip": "::1",
+      "evento": "Contraseña restablecida con éxito mediante validación por correo",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-d8a42e76",
+      "fecha": "2026-11-28T18:39:56.493Z",
+      "username": "jjry1306",
+      "ip": "::1",
+      "evento": "Código de recuperación de contraseña emitido al correo jj•••@gmail.com",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-71fce908",
+      "fecha": "2026-11-28T18:39:51.772Z",
+      "username": "jjry1306",
+      "ip": "::1",
+      "evento": "Cierre de sesión manual (JWT revocado)",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-ac246909",
+      "fecha": "2026-11-28T18:39:34.284Z",
+      "username": "jjry1306",
+      "ip": "::1",
+      "evento": "Autenticación multifactor (2FA OTP + JWT HS256) completada con éxito",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-13487167",
+      "fecha": "2026-11-28T18:39:20.239Z",
+      "username": "jjry1306",
+      "ip": "::1",
+      "evento": "Credenciales primarias verificadas (scrypt). Desafío 2FA OTP emitido.",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-e024607f",
+      "fecha": "2026-11-28T18:38:54.379Z",
+      "username": "rosa.medina",
+      "ip": "::1",
+      "evento": "Cierre de sesión manual (JWT revocado)",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-5f0b0b06",
+      "fecha": "2026-11-28T18:38:37.170Z",
+      "username": "jjry1306",
+      "ip": "::1",
+      "evento": "Cuenta activada y contraseña configurada mediante enlace de invitación",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-00f29311",
+      "fecha": "2026-11-28T18:35:29.842Z",
+      "username": "rosa.medina",
+      "ip": "::1",
+      "evento": "Autenticación multifactor (2FA OTP + JWT HS256) completada con éxito",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-fb537676",
+      "fecha": "2026-11-28T18:35:27.080Z",
+      "username": "rosa.medina",
+      "ip": "::1",
+      "evento": "Credenciales primarias verificadas (scrypt). Desafío 2FA OTP emitido.",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-84e04a96",
+      "fecha": "2026-11-28T18:02:56.236Z",
+      "username": "rosa.medina",
+      "ip": "::1",
+      "evento": "Cierre de sesión manual (JWT revocado)",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-b8eb288f",
+      "fecha": "2026-11-28T18:02:45.580Z",
+      "username": "rosa.medina",
+      "ip": "::1",
+      "evento": "Autenticación multifactor (2FA OTP + JWT HS256) completada con éxito",
+      "resultado": "EXITO"
+    },
+    {
+      "id": "aud-cf0e7966",
+      "fecha": "2026-11-28T18:02:31.327Z",
+      "username": "rosa.medina",
+      "ip": "::1",
+      "evento": "Credenciales primarias verificadas (scrypt). Desafío 2FA OTP emitido.",
+      "resultado": "EXITO"
     }
   ]
 }

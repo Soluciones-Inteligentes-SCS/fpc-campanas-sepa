@@ -55,14 +55,15 @@ export function HeaderMasthead({
                 type="button"
                 onClick={onLogout}
                 style={{
-                  background: 'rgba(217, 30, 73, 0.18)',
-                  color: '#FECDD3',
-                  border: '1px solid rgba(217, 30, 73, 0.45)',
-                  borderRadius: 4,
-                  padding: '4px 10px',
-                  fontSize: 11.5,
+                  background: '#D91E49',
+                  color: '#FFFFFF',
+                  border: '1px solid #BE123C',
+                  borderRadius: 6,
+                  padding: '5px 12px',
+                  fontSize: 12,
                   fontWeight: 600,
                   cursor: 'pointer',
+                  boxShadow: '0 1px 2px rgba(28, 25, 23, 0.08)',
                 }}
               >
                 Cerrar sesión

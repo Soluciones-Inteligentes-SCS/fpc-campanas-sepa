@@ -52,7 +52,13 @@ function sanitizeStore(state: StoreState): StoreState {
   // Asegura que todos los usuarios tengan su hash criptográfico scrypt inicializado
   const defaultHash = hashPassword('FpcSepa2026!');
   for (const u of state.usuarios || []) {
-    if (!u.passwordHash || !u.passwordHash.startsWith('scrypt$')) {
+    if (!u.estadoCuenta) {
+      u.estadoCuenta = 'ACTIVA';
+    }
+    if (
+      u.estadoCuenta === 'ACTIVA' &&
+      (!u.passwordHash || !u.passwordHash.startsWith('scrypt$'))
+    ) {
       u.passwordHash = defaultHash;
     }
     if (u.requiere2FA === undefined) {

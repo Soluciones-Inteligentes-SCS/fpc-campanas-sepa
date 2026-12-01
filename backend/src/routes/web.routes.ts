@@ -16,15 +16,20 @@ import {
   createTamizaje,
   createTipoCampana,
   createUsuario,
+  regenerateUsuarioInvite,
   toggleTamizaje,
   toggleTipoCampana,
   toggleUsuario,
 } from '../controllers/catalogos.controller';
 import {
   webChangePassword,
+  webCompleteSetupPassword,
+  webForgotPasswordRequest,
   webGetSession,
+  webGetSetupInfo,
   webLoginStep1,
   webLogout,
+  webResetPasswordConfirm,
   webVerifyOtpStep2,
 } from '../controllers/webAuth.controller';
 import { requireWebAuth } from '../services/security.service';
@@ -37,6 +42,12 @@ webRouter.post('/auth/verify-otp', webVerifyOtpStep2);
 webRouter.get('/auth/me', webGetSession);
 webRouter.post('/auth/logout', webLogout);
 webRouter.post('/auth/change-password', requireWebAuth(), webChangePassword);
+
+// 0.1 Activación de cuenta por enlace de invitación y Recuperación de contraseña con validación por correo
+webRouter.get('/auth/setup-info', webGetSetupInfo);
+webRouter.post('/auth/setup-password', webCompleteSetupPassword);
+webRouter.post('/auth/forgot-password', webForgotPasswordRequest);
+webRouter.post('/auth/reset-password', webResetPasswordConfirm);
 
 // 1. Bootstrap, Territorio y Campañas (Protegidos por JWT Institucional)
 webRouter.get('/bootstrap', requireWebAuth(), getWebBootstrap);
@@ -51,6 +62,7 @@ webRouter.post('/sepa/derivar', requireWebAuth(), derivarSepa);
 
 // 3. Catálogos de Mantenimiento
 webRouter.post('/catalogos/usuarios', requireWebAuth(['Administrador', 'Coordinador']), createUsuario);
+webRouter.post('/catalogos/usuarios/:id/invite', requireWebAuth(['Administrador', 'Coordinador']), regenerateUsuarioInvite);
 webRouter.patch('/catalogos/usuarios/:id', requireWebAuth(['Administrador', 'Coordinador']), toggleUsuario);
 webRouter.post('/catalogos/tipos-campana', requireWebAuth(), createTipoCampana);
 webRouter.patch('/catalogos/tipos-campana/:id', requireWebAuth(), toggleTipoCampana);

@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { MantenimientoTabKey } from '../../types/campanas.types';
-import { API_BASE, apiChangePassword, authFetch } from '../../services/campanasApi';
+import {
+  API_BASE,
+  apiChangePassword,
+  apiRegenerateUserInvite,
+  authFetch,
+} from '../../services/campanasApi';
 
 interface MantenimientoViewProps {
   store: any;
@@ -16,9 +21,14 @@ export function MantenimientoView({
     nombre: '',
     username: '',
     rol: 'Promotor',
-    password: '',
     activo: true,
   });
+  const [generatedInvite, setGeneratedInvite] = useState<{
+    nombre: string;
+    email: string;
+    link: string;
+    copied?: boolean;
+  } | null>(null);
   const [pwdForm, setPwdForm] = useState({
     currentPassword: '',
     newPassword: '',
@@ -89,11 +99,15 @@ export function MantenimientoView({
         <div className="two-col">
           <div className="card">
             <h3 style={{ marginTop: 0 }}>Nuevo usuario</h3>
+            <p style={{ fontSize: 12.5, color: 'var(--fpc-muted)', marginTop: -4 }}>
+              Al registrar un usuario se generará un enlace único de activación para que la persona configure su propia contraseña validando su correo institucional.
+            </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="form-group">
                 <label>Nombre completo</label>
                 <input
                   className="input"
+                  placeholder="Ej. Dra. Sofía Delgado"
                   value={newUser.nombre}
                   onChange={(e) =>
                     setNewUser({ ...newUser, nombre: e.target.value })
@@ -101,9 +115,10 @@ export function MantenimientoView({
                 />
               </div>
               <div className="form-group">
-                <label>Usuario o correo institucional</label>
+                <label>Correo electrónico institucional</label>
                 <input
                   className="input"
+                  placeholder="sdelgado@fpc.pe"
                   value={newUser.username}
                   onChange={(e) =>
                     setNewUser({ ...newUser, username: e.target.value })
@@ -122,39 +137,92 @@ export function MantenimientoView({
                   <option value="Promotor">Promotor</option>
                 </select>
               </div>
-              <div className="form-group">
-                <label>Contraseña inicial (se cifra con scrypt + salt)</label>
-                <input
-                  type="password"
-                  className="input"
-                  placeholder="Dejar en blanco para usar FpcSepa2026!"
-                  value={newUser.password}
-                  onChange={(e) =>
-                    setNewUser({ ...newUser, password: e.target.value })
-                  }
-                />
-              </div>
               <button
                 className="btn btn-primary"
                 onClick={async () => {
-                  if (!newUser.nombre || !newUser.username) return;
-                  await authFetch(`${API_BASE}/api/web/catalogos/usuarios`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(newUser),
-                  });
+                  if (!newUser.nombre.trim() || !newUser.username.trim()) return;
+                  const res = await authFetch(
+                    `${API_BASE}/api/web/catalogos/usuarios`,
+                    {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(newUser),
+                    }
+                  );
+                  const created = await res.json();
+                  if (res.ok && created.setupToken) {
+                    const origin =
+                      typeof window !== 'undefined'
+                        ? window.location.origin
+                        : 'http://localhost:3000';
+                    setGeneratedInvite({
+                      nombre: created.nombre,
+                      email: created.email,
+                      link: `${origin}/?setup=${encodeURIComponent(
+                        created.setupToken
+                      )}`,
+                    });
+                  }
                   setNewUser({
                     nombre: '',
                     username: '',
                     rol: 'Promotor',
-                    password: '',
                     activo: true,
                   });
                   fetchBootstrap();
                 }}
               >
-                Guardar usuario
+                Crear usuario y generar enlace
               </button>
+
+              {generatedInvite && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: '12px 14px',
+                    borderRadius: 8,
+                    background: '#ECFDF5',
+                    border: '1px solid #A7F3D0',
+                    fontSize: 12.5,
+                    color: '#064E3B',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                    Enlace de configuración para {generatedInvite.nombre} ({generatedInvite.email})
+                  </div>
+                  <div style={{ marginBottom: 8, color: '#047857' }}>
+                    Comparta este enlace con el usuario para que valide su correo y cree su contraseña personal:
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      type="text"
+                      readOnly
+                      className="input"
+                      style={{
+                        fontSize: 11.5,
+                        fontFamily: 'monospace',
+                        background: '#FFFFFF',
+                      }}
+                      value={generatedInvite.link}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        if (typeof navigator !== 'undefined') {
+                          navigator.clipboard.writeText(generatedInvite.link);
+                          setGeneratedInvite({
+                            ...generatedInvite,
+                            copied: true,
+                          });
+                        }
+                      }}
+                    >
+                      {generatedInvite.copied ? 'Copiado' : 'Copiar link'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
           <div className="card">
@@ -163,28 +231,74 @@ export function MantenimientoView({
               <thead>
                 <tr>
                   <th>Nombre</th>
-                  <th>Usuario</th>
+                  <th>Correo</th>
                   <th>Rol</th>
-                  <th>2FA</th>
+                  <th>Estado de cuenta</th>
+                  <th>Enlace de contraseña</th>
                   <th>Activo</th>
                 </tr>
               </thead>
               <tbody>
                 {store.usuarios.map((u: any) => (
                   <tr key={u.id}>
-                    <td>{u.nombre}</td>
-                    <td>{u.username}</td>
+                    <td>
+                      <strong>{u.nombre}</strong>
+                    </td>
+                    <td>{u.email || u.username}</td>
                     <td>{u.rol}</td>
                     <td>
                       <span
                         style={{
                           fontSize: 11,
                           fontWeight: 700,
-                          color: '#0D6B58',
+                          padding: '2px 8px',
+                          borderRadius: 4,
+                          background:
+                            u.estadoCuenta === 'PENDIENTE_ACTIVACION'
+                              ? '#FEF3C7'
+                              : '#E6F4F0',
+                          color:
+                            u.estadoCuenta === 'PENDIENTE_ACTIVACION'
+                              ? '#B45309'
+                              : '#0D6B58',
                         }}
                       >
-                        Activo (OTP)
+                        {u.estadoCuenta === 'PENDIENTE_ACTIVACION'
+                          ? 'Pendiente de contraseña'
+                          : 'Activa'}
                       </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          const { ok, data } = await apiRegenerateUserInvite(
+                            u.id
+                          );
+                          if (ok && data?.setupToken) {
+                            const origin =
+                              typeof window !== 'undefined'
+                                ? window.location.origin
+                                : 'http://localhost:3000';
+                            const link = `${origin}/?setup=${encodeURIComponent(
+                              data.setupToken
+                            )}`;
+                            if (typeof navigator !== 'undefined') {
+                              navigator.clipboard.writeText(link);
+                            }
+                            setGeneratedInvite({
+                              nombre: u.nombre,
+                              email: u.email || u.username,
+                              link,
+                              copied: true,
+                            });
+                            fetchBootstrap();
+                          }
+                        }}
+                      >
+                        Generar link
+                      </button>
                     </td>
                     <td>
                       <input
@@ -622,8 +736,8 @@ export function MantenimientoView({
                   <th>Fecha / Hora</th>
                   <th>Usuario</th>
                   <th>IP</th>
+                  <th>Estado</th>
                   <th>Evento</th>
-                  <th>Detalle</th>
                 </tr>
               </thead>
               <tbody>
@@ -644,23 +758,23 @@ export function MantenimientoView({
                           padding: '2px 7px',
                           borderRadius: 4,
                           background:
-                            ev.evento === 'LOGIN_SUCCESS'
+                            ev.resultado === 'EXITO'
                               ? '#E6F4F0'
-                              : ev.evento === 'LOGIN_STEP1_OTP_ISSUED'
+                              : ev.resultado === 'FALLIDO'
                               ? '#F2EFE9'
                               : '#FEF2F2',
                           color:
-                            ev.evento === 'LOGIN_SUCCESS'
+                            ev.resultado === 'EXITO'
                               ? '#0D6B58'
-                              : ev.evento === 'LOGIN_STEP1_OTP_ISSUED'
+                              : ev.resultado === 'FALLIDO'
                               ? '#57534E'
                               : '#B42318',
                         }}
                       >
-                        {ev.evento}
+                        {ev.resultado || 'REGISTRO'}
                       </span>
                     </td>
-                    <td style={{ fontSize: 12 }}>{ev.detalle}</td>
+                    <td style={{ fontSize: 12 }}>{ev.evento}</td>
                   </tr>
                 ))}
                 {(!store.auditoriaAccesos ||

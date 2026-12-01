@@ -1,29 +1,106 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import { saveStore, store } from '../repositories/store.repository';
-import { hashPassword } from '../services/security.service';
+import { sendInviteSetupEmail } from '../services/email.service';
+import {
+  generateInviteSetupToken,
+  hashPassword,
+} from '../services/security.service';
 
-export function createUsuario(req: Request, res: Response) {
-  const { nombre, username, rol, activo, password } = req.body;
-  const rawPassword =
-    typeof password === 'string' && password.trim().length >= 8
-      ? password.trim()
-      : 'FpcSepa2026!';
+export async function createUsuario(req: Request, res: Response) {
+  const { nombre, username, email, rol, activo, password } = req.body;
+  const cleanUser = String(username || email || '')
+    .trim()
+    .toLowerCase();
+  const cleanEmail =
+    typeof email === 'string' && email.includes('@')
+      ? email.trim().toLowerCase()
+      : cleanUser.includes('@')
+      ? cleanUser
+      : `${cleanUser}@fpc.pe`;
+
+  const hasCustomPassword =
+    typeof password === 'string' && password.trim().length >= 8;
+
+  const invite = generateInviteSetupToken();
+
   const nuevo = {
     id: `u-${crypto.randomUUID().slice(0, 6)}`,
-    nombre,
-    username,
-    email: username.includes('@') ? username : `${username}@fpc.pe`,
+    nombre: String(nombre || '').trim(),
+    username: cleanUser.includes('@') ? cleanUser.split('@')[0] : cleanUser,
+    email: cleanEmail,
     rol: rol || 'Promotor',
     activo: activo ?? true,
-    passwordHash: hashPassword(rawPassword),
+    passwordHash: hasCustomPassword ? hashPassword(password.trim()) : undefined,
     requiere2FA: true,
     ultimoAcceso: null,
+    estadoCuenta: hasCustomPassword
+      ? ('ACTIVA' as const)
+      : ('PENDIENTE_ACTIVACION' as const),
+    setupTokenHash: invite.tokenHash,
+    setupTokenExpiresAt: invite.expiresAt,
   };
   store.usuarios.push(nuevo);
   saveStore();
-  const { passwordHash: _omitted, ...safeUser } = nuevo;
-  return res.status(201).json(safeUser);
+
+  const frontendBase = process.env.FRONTEND_URL || 'http://localhost:3000';
+  const setupLink = `${frontendBase}/?setup=${encodeURIComponent(
+    invite.rawToken
+  )}`;
+  const emailResult = await sendInviteSetupEmail({
+    to: nuevo.email,
+    nombre: nuevo.nombre,
+    rol: nuevo.rol,
+    setupLink,
+  });
+
+  const {
+    passwordHash: _omitted,
+    setupTokenHash: _sth,
+    ...safeUser
+  } = nuevo;
+  return res.status(201).json({
+    ...safeUser,
+    setupToken: invite.rawToken,
+    setupExpiresAt: invite.expiresAt,
+    emailSent: emailResult.sent,
+  });
+}
+
+export async function regenerateUsuarioInvite(req: Request, res: Response) {
+  const u = store.usuarios.find((x) => x.id === req.params.id);
+  if (!u) return res.status(404).json({ error: 'NOT_FOUND' });
+
+  const invite = generateInviteSetupToken();
+  u.setupTokenHash = invite.tokenHash;
+  u.setupTokenExpiresAt = invite.expiresAt;
+  if (!u.passwordHash) {
+    u.estadoCuenta = 'PENDIENTE_ACTIVACION';
+  }
+  saveStore();
+
+  const frontendBase = process.env.FRONTEND_URL || 'http://localhost:3000';
+  const setupLink = `${frontendBase}/?setup=${encodeURIComponent(
+    invite.rawToken
+  )}`;
+  const emailResult = await sendInviteSetupEmail({
+    to: u.email,
+    nombre: u.nombre,
+    rol: u.rol,
+    setupLink,
+  });
+
+  const {
+    passwordHash: _omitted,
+    setupTokenHash: _sth,
+    ...safeUser
+  } = u;
+  return res.json({
+    ...safeUser,
+    setupToken: invite.rawToken,
+    setupExpiresAt: invite.expiresAt,
+    emailSent: emailResult.sent,
+  });
 }
 
 export function toggleUsuario(req: Request, res: Response) {
@@ -31,7 +108,11 @@ export function toggleUsuario(req: Request, res: Response) {
   if (!u) return res.status(404).json({ error: 'NOT_FOUND' });
   u.activo = Boolean(req.body.activo);
   saveStore();
-  const { passwordHash: _omitted, ...safeUser } = u;
+  const {
+    passwordHash: _omitted,
+    setupTokenHash: _sth,
+    ...safeUser
+  } = u;
   return res.json(safeUser);
 }
 

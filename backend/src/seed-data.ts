@@ -104,6 +104,9 @@ export interface StoreState {
     passwordHash?: string;
     requiere2FA?: boolean;
     ultimoAcceso?: string | null;
+    estadoCuenta?: 'ACTIVA' | 'PENDIENTE_ACTIVACION';
+    setupTokenHash?: string | null;
+    setupTokenExpiresAt?: number | null;
   }[];
   auditoriaAccesos?: {
     id: string;

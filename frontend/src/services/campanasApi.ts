@@ -41,7 +41,7 @@ export async function apiLoginStep1(username: string, password: string) {
   const res = await authFetch(`${API_BASE}/api/web/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ identifier: username, username, password }),
   });
   const json = await res.json();
   return { ok: res.ok, status: res.status, data: json };
@@ -51,11 +51,12 @@ export async function apiVerifyOtpStep2(challengeId: string, otpCode: string) {
   const res = await authFetch(`${API_BASE}/api/web/auth/verify-otp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ challengeId, otpCode }),
+    body: JSON.stringify({ challengeId, otp: otpCode, otpCode }),
   });
   const json = await res.json();
-  if (res.ok && json.token) {
-    setStoredAuthToken(json.token);
+  const token = json.token || json.accessToken;
+  if (res.ok && token) {
+    setStoredAuthToken(token);
   }
   return { ok: res.ok, status: res.status, data: json };
 }
@@ -80,6 +81,67 @@ export async function apiChangePassword(currentPassword: string, newPassword: st
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ currentPassword, newPassword }),
   });
+  const json = await res.json();
+  return { ok: res.ok, status: res.status, data: json };
+}
+
+export async function apiGetSetupInfo(token: string) {
+  const res = await authFetch(
+    `${API_BASE}/api/web/auth/setup-info?token=${encodeURIComponent(token)}`
+  );
+  const json = await res.json();
+  return { ok: res.ok, status: res.status, data: json };
+}
+
+export async function apiCompleteSetupPassword(
+  token: string,
+  email: string,
+  newPassword: string
+) {
+  const res = await authFetch(`${API_BASE}/api/web/auth/setup-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, email, newPassword }),
+  });
+  const json = await res.json();
+  const jwt = json.token || json.accessToken;
+  if (res.ok && jwt) {
+    setStoredAuthToken(jwt);
+  }
+  return { ok: res.ok, status: res.status, data: json };
+}
+
+export async function apiForgotPasswordRequest(email: string) {
+  const res = await authFetch(`${API_BASE}/api/web/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  const json = await res.json();
+  return { ok: res.ok, status: res.status, data: json };
+}
+
+export async function apiResetPasswordConfirm(
+  challengeId: string,
+  otpCode: string,
+  newPassword: string
+) {
+  const res = await authFetch(`${API_BASE}/api/web/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ challengeId, otp: otpCode, otpCode, newPassword }),
+  });
+  const json = await res.json();
+  return { ok: res.ok, status: res.status, data: json };
+}
+
+export async function apiRegenerateUserInvite(userId: string) {
+  const res = await authFetch(
+    `${API_BASE}/api/web/catalogos/usuarios/${userId}/invite`,
+    {
+      method: 'POST',
+    }
+  );
   const json = await res.json();
   return { ok: res.ok, status: res.status, data: json };
 }

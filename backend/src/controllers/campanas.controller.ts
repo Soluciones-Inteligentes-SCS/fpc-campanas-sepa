@@ -16,7 +16,9 @@ export function getWebBootstrap(_req: Request, res: Response) {
 
   const safeStore = {
     ...store,
-    usuarios: store.usuarios.map(({ passwordHash: _ph, ...u }) => u),
+    usuarios: store.usuarios.map(
+      ({ passwordHash: _ph, setupTokenHash: _sth, ...u }) => u
+    ),
   };
 
   return res.json({
