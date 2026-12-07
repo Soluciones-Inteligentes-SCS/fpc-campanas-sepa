@@ -3,7 +3,7 @@ import path from 'path';
 import { initialSeedState, StoreState } from '../seed-data';
 import { hashPassword } from '../services/security.service';
 
-const DATA_DIR = path.join(__dirname, '..', '..', 'data');
+const DATA_DIR = process.env.FPC_DATA_DIR || path.join(__dirname, '..', '..', 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
 const MAP_CATALOG_PATH = path.join(__dirname, '..', 'map-establecimientos.json');
 

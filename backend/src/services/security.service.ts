@@ -2,9 +2,23 @@ import crypto from 'crypto';
 import { NextFunction, Request, Response } from 'express';
 
 // Clave criptográfica del servidor para firma HMAC-SHA256 de tokens JWT
+if (process.env.NODE_ENV === 'production' && !process.env.FPC_JWT_SECRET) {
+  throw new Error('FPC_JWT_SECRET es obligatorio en producción');
+}
 const JWT_SECRET =
   process.env.FPC_JWT_SECRET ||
   crypto.createHash('sha256').update('fpc-sepa-institutional-secret-key-2026-prod').digest('hex');
+
+/** Código OTP fijo para entornos demo (DEMO_OTP_CODE). Vacío = OTP aleatorio. */
+export function getDemoOtpCode(): string | null {
+  const code = (process.env.DEMO_OTP_CODE || '').trim();
+  return code || null;
+}
+
+/** OTP de 6 dígitos: el fijo de demo si está configurado; si no, aleatorio criptográfico. */
+export function issueOtpCode(): string {
+  return getDemoOtpCode() ?? String(crypto.randomInt(100000, 999999));
+}
 
 const TOKEN_TTL_SECONDS = 8 * 60 * 60; // 8 horas de jornada laboral
 const MAX_FAILED_ATTEMPTS = 5;

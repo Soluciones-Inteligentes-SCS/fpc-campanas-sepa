@@ -4,6 +4,8 @@ import { saveStore, store } from '../repositories/store.repository';
 import { maskEmail } from '../services/campana.service';
 import { isSmtpConfigured, sendOtpEmail } from '../services/email.service';
 import {
+  getDemoOtpCode,
+  issueOtpCode,
   checkRateLimitLock,
   clearFailedLoginAttempts,
   extractTokenFromRequest,
@@ -146,7 +148,7 @@ export async function webLoginStep1(req: Request, res: Response) {
   if (user.requiere2FA !== false) {
     const challengeId = crypto.randomUUID();
     // Generamos un código OTP criptográficamente aleatorio de 6 dígitos
-    const randomOtp = String(crypto.randomInt(100000, 999999));
+    const randomOtp = issueOtpCode();
     webOtpChallenges.set(challengeId, {
       userId: user.id,
       email: user.email,
@@ -183,7 +185,7 @@ export async function webLoginStep1(req: Request, res: Response) {
         rol: user.rol,
       },
       // Si SMTP está configurado y envió el correo real, no autocompletamos el código en pantalla
-      demoOtpCode: emailResult.sent ? undefined : randomOtp,
+      demoOtpCode: emailResult.sent || getDemoOtpCode() ? undefined : randomOtp,
     });
   }
 
@@ -548,7 +550,7 @@ export async function webForgotPasswordRequest(req: Request, res: Response) {
   }
 
   const challengeId = crypto.randomUUID();
-  const randomOtp = String(crypto.randomInt(100000, 999999));
+  const randomOtp = issueOtpCode();
   passwordResetChallenges.set(challengeId, {
     userId: user.id,
     email: user.email,
@@ -579,7 +581,7 @@ export async function webForgotPasswordRequest(req: Request, res: Response) {
     maskedEmail: maskEmail(user.email),
     expiresInSec: 600,
     emailSent: emailResult.sent,
-    demoOtpCode: emailResult.sent ? undefined : randomOtp,
+    demoOtpCode: emailResult.sent || getDemoOtpCode() ? undefined : randomOtp,
   });
 }
 

@@ -3,6 +3,9 @@ import crypto from 'crypto';
 import { LoginResponseDto, VerifyOtpResponseDto } from '../../../shared/mobile-dtos';
 import { otpChallenges, store } from '../repositories/store.repository';
 import { maskEmail } from '../services/campana.service';
+import { getDemoOtpCode } from '../services/security.service';
+
+const MOBILE_OTP = () => getDemoOtpCode() ?? '482910';
 
 export function mobileLogin(req: Request, res: Response) {
   const { email, password } = req.body as { email?: string; password?: string };
@@ -32,7 +35,7 @@ export function mobileLogin(req: Request, res: Response) {
   const challengeId = crypto.randomUUID();
   otpChallenges.set(challengeId, {
     email: user.email,
-    otp: '482910',
+    otp: MOBILE_OTP(),
     expiresAt: Date.now() + 300 * 1000,
     userId: user.id,
   });
@@ -58,7 +61,7 @@ export function mobileVerifyOtp(req: Request, res: Response) {
     otpChallenges.delete(challengeId!);
     return res.status(400).json({ error: 'OTP_EXPIRED' });
   }
-  if (otp !== challenge.otp && otp !== '482910') {
+  if (otp !== challenge.otp) {
     return res.status(400).json({ error: 'OTP_INVALID' });
   }
 
@@ -86,7 +89,7 @@ export function mobileResendOtp(req: Request, res: Response) {
 
   otpChallenges.set(newChallengeId, {
     email,
-    otp: '482910',
+    otp: MOBILE_OTP(),
     expiresAt: Date.now() + 300 * 1000,
     userId: existing?.userId || 'u-003',
   });
