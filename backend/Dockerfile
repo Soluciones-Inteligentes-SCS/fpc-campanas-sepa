@@ -29,4 +29,5 @@ VOLUME ["/app/backend/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- http://127.0.0.1:4000/health || exit 1
 
-CMD ["./node_modules/.bin/tsx", "src/server.ts"]
+# Con DATABASE_URL aplica la migración (idempotente) antes de arrancar; sin ella usa el modo JSON.
+CMD ["sh", "-c", "if [ -n \"$DATABASE_URL\" ]; then ./node_modules/.bin/tsx src/db/migrate.ts || exit 1; fi; exec ./node_modules/.bin/tsx src/server.ts"]
