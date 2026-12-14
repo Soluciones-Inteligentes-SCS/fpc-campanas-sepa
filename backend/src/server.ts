@@ -1,3 +1,4 @@
+import { startSync } from './sepa/sync';
 import { startOutbox } from './sepa/outbox';
 import express from 'express';
 import cors from 'cors';
@@ -56,6 +57,7 @@ app.use('/api/web', webRouter);
 
 app.listen(PORT, () => {
   startOutbox();
+  startSync();
   console.log(`[FPC Campañas & SEPA Backend] Servidor activo en http://localhost:${PORT}`);
   console.log(`  - Swagger API Docs    : GET  http://localhost:${PORT}/api-docs`);
   console.log(`  - OpenAPI JSON Spec   : GET  http://localhost:${PORT}/api-docs.json`);

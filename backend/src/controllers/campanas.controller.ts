@@ -1,21 +1,16 @@
+import {report} from '../sepa/report';
 import { Request, Response } from 'express';
 import { WebCampaignModel } from '../seed-data';
 import { mapCatalog, normGeo, saveStore, store } from '../repositories/store.repository';
 import { consolidateCaravanaActivities, inferFormType } from '../services/campana.service';
 
-export function getWebBootstrap(_req: Request, res: Response) {
+export async function getWebBootstrap(_req: Request, res: Response) {
   const totalCampanas = store.campanas.length;
   const campanasActivas = store.campanas.filter((c) => c.estado === 'Activa').length;
   const totalBeneficiarios = store.records.length;
-  const evaluados = store.records.filter((r) => r.testTaken || r.examsTaken.length > 0).length;
-  const diagnosticoSospecha = store.records.filter(
-    (r) => r.screeningResult === 'SUSPECTED' || r.screeningResult === 'POSITIVE'
-  ).length;
-  const enColaSepa = store.records.filter((r) => r.sepaStatus === 'SENT').length;
-  const enroladosSepa = store.records.filter((r) => r.sepaStatus === 'ENROLLED').length;
-
+  const {records,embudo,byCampaign,sync}=await report();
   const safeStore = {
-    ...store,
+    ...store,records,
     usuarios: store.usuarios.map(
       ({ passwordHash: _ph, setupTokenHash: _sth, ...u }) => u
     ),
@@ -26,16 +21,10 @@ export function getWebBootstrap(_req: Request, res: Response) {
       campanasActivas,
       totalCampanas,
       totalBeneficiarios,
-      requierenContacto: diagnosticoSospecha,
-      enroladosSepa,
+      requierenContacto: records.filter(r=>["READY","INCOMPLETE","FAILED"].includes(r.delivery)).length,
+      enroladosSepa:embudo.enroladosSepa,
     },
-    embudo: {
-      participantes: totalBeneficiarios,
-      evaluados,
-      diagnosticoSospecha,
-      enColaSepa,
-      enroladosSepa,
-    },
+    embudo,byCampaign,sync,
     ubigeoMapa: mapCatalog.ubigeo,
     totalEstablecimientosMapa: mapCatalog.centros.length,
     store: safeStore,

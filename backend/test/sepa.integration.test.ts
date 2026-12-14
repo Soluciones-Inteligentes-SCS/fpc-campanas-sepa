@@ -1,3 +1,4 @@
+import { synchronize } from '../src/sepa/sync';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -83,5 +84,18 @@ test(
     await send([ids[2]]);
     await deliver();
     assert.equal((await fetchRows()).filter((v) => v.estado === 'ACCEPTED').length, 3);
+    await synchronize();
+    const accepted = (await fetchRows())[0];
+    const id = accepted.referral_id;
+    const revision = accepted.revision;
+    assert.equal(accepted.resumen.status, 'RECEIVED');
+    const contact = await call('/sepa/' + id + '/contact', { phone: '988888888', revision });
+    await call('/sepa/' + id + '/cancel', { reason: 'Prueba', revision }, 'POST', 409);
+    await call('/sepa/' + id + '/cancel', { reason: 'Prueba', revision: contact.revision });
+    await synchronize();
+    assert.equal((await fetchRows()).find((r) => r.referral_id === id).resumen.status, 'CANCELLED');
+    const dashboard = await call('/bootstrap');
+    assert.ok(dashboard.embudo.enColaSepa >= 3);
+    assert.equal(dashboard.sync.stale, false);
   },
 );
