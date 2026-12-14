@@ -70,7 +70,7 @@ export async function synchronize() {
         !Array.isArray(page.items) ||
         typeof page.hasMore !== 'boolean' ||
         typeof page.nextCursor !== 'string' ||
-        !/^\d{1,18}$/.test(page.nextCursor) ||
+        !/^\d{1,19}$/.test(page.nextCursor) ||
         BigInt(page.nextCursor) < BigInt(cursor) ||
         (page.hasMore && page.nextCursor === cursor)
       )

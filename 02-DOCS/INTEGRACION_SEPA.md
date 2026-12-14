@@ -1,6 +1,6 @@
 # Campañas y SEPA · propuesta para cerrar el contrato
 
-Revisión del 14 de diciembre de 2026. [OpenAPI 3.0.3 para revisión](sepa.openapi.yaml) · [Referencia de SEPA en d751ef4](https://github.com/Alvarordev/fpc-backend/blob/d751ef4fe715ce5d3d3350ec3ac09c4584928ed4/docs/prospectos-y-campanas.md) · [Controlador externo](https://github.com/Alvarordev/fpc-backend/blob/d751ef4fe715ce5d3d3350ec3ac09c4584928ed4/src/modules/prospects/campaigns.controller.ts).
+Revisión del 14 de diciembre de 2026. [OpenAPI v1.0.0 acordado con SEPA](campanas.openapi.yaml) · [Referencia de SEPA en d751ef4](https://github.com/Alvarordev/fpc-backend/blob/d751ef4fe715ce5d3d3350ec3ac09c4584928ed4/docs/prospectos-y-campanas.md) · [Controlador externo](https://github.com/Alvarordev/fpc-backend/blob/d751ef4fe715ce5d3d3350ec3ac09c4584928ed4/src/modules/prospects/campaigns.controller.ts).
 
 ## Resultado que debe poder reproducir SEPA
 
@@ -49,8 +49,24 @@ En Campañas se usa `POST /api/web/sepa/derivar` con `clientIds`, `POST /api/web
 | Consentimiento | Plantilla vigente, firmante y evidencia local. En pediatría firma el tutor. | Confirmar si basta la constancia o se requiere documento completo, vigencia, revocación y campos de tercero o tutor. |
 | Contactos | Se envía el celular principal. Una corrección en SEPA no sobrescribe la ficha de origen. | Definir contacto del menor, cambios verificados localmente, no llamar y sincronización del teléfono. |
 | Impacto | Se cuentan fichas en captación y prospectos distintos ENROLLED para conversión. Se excluye ALREADY_ENROLLED de conversiones nuevas. | Confirmar denominadores, caso de primer contacto nulo y cambios de actividad posteriores al enrolamiento. ¿Se necesita enrollmentId para distinguir reenrolamientos? |
-| Sincronización | Revisión decimal como texto de hasta 19 dígitos y cursor de hasta 18 según el validador actual. Se auditan referencias externas desconocidas. | Unificar longitudes, política de retención, recuperación desde 0, frecuencia y plazo para alertar por caso sin cambios. |
+| Sincronización | Revisión y cursor como texto decimal de hasta 19 dígitos (bigint de PostgreSQL en SEPA). Se auditan referencias externas desconocidas. | Política de retención, recuperación desde 0, frecuencia (SEPA propone 5 minutos) y plazo para alertar por caso sin cambios. |
 | Acceso y operación | Un CRM, credencial por entorno y roles Administrador o Coordinador. | Acordar sedes, alcance de cada rol, rotación, URL web y API por entorno y responsables de incidentes. |
+
+## Respuesta de SEPA (14 dic 2026)
+
+El contrato vigente es `campanas.openapi.yaml` v1.0.0, fijado en fpc-backend y adoptado aquí en lugar del borrador. SEPA marca con ⚠ lo que propone y aún no está decidido ni en su código ni en sus documentos.
+
+| Tema | Posición de SEPA | Estado |
+|---|---|---|
+| Identidad | El documento es opcional (`documentType` y `documentNumber` van juntos o ninguno). Sin documento identifica por `participant.id`, global y estable entre campañas. Un teléfono compartido nunca basta para unir personas; sin identificador común concilia con revisión humana. | Campañas hoy exige documento; decisión nuestra. |
+| Tamizajes | ⚠ Una derivación por cada hallazgo positivo, con su propio `externalReferralId`. | Por confirmar. |
+| Catálogos | `screening.type`, `result` y `priority` son texto libre. `GET /catalogs` solo publica estados y motivos de cierre. | Pendiente del equipo clínico de ambas partes. |
+| Consentimiento | SEPA recibe `granted`, `version`, `signedAt` y `evidenceId`, y verifica la constancia, no la firma. ⚠ La revocación se comunicaría con `POST /referrals/{id}/cancel`. | Vigencia por definir. |
+| Pediatría | No está en el contrato. | Debemos definir tutor y teléfono en `phone`. |
+| Indicadores | `firstContactAt` queda vacío sin comunicación registrada; la llamada del enrolamiento no cuenta como contacto efectivo. ⚠ No ven necesario un `enrollmentId`: cada derivación enrolada es una conversión. Aceptan que el portal calcule la tasa final sobre los derivados. | Aceptado por ambas partes, salvo el ⚠. |
+| Sincronización | Cursor de hasta 19 dígitos, guardado como texto. ⚠ Frecuencia de 5 minutos. | Cursor ya ajustado a 19 en Campañas. Retención pendiente. |
+| Permisos | Acceso por sede y responsabilidades por perfil. | Pendiente. |
+| Producción | `CAMPAIGNS_API_TOKEN` en SEPA (aleatorio, 32 o más caracteres, distinto del JWT). `SEPA_BASE_URL` solo en el backend de Campañas. | La integración responde 401 en prod hasta acordar el token. Rotación y responsables de incidentes pendientes. |
 
 ## Estado del despliegue en SEPA (fpc-backend y fpc-front)
 

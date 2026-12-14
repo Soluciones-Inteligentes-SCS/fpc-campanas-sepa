@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: SEPA · API externa de Campañas
-  version: 0.1.0-draft
+  version: 1.0.0
   description: >-
-    Propuesta de contrato sobre Alvarordev/fpc-backend d751ef4. Solo servidor a servidor mediante HTTPS. El
+    Contrato de integración de SEPA. Solo servidor a servidor mediante HTTPS. El
     titular de la evidencia firmada es Campañas.
 servers:
   - url: /api/v1/integrations/campaigns
@@ -245,7 +245,7 @@ paths:
           in: query
           schema:
             type: string
-            pattern: ^[0-9]{1,18}$
+            pattern: ^[0-9]{1,19}$
             default: '0'
   /referrals/{id}:
     get:
@@ -1032,7 +1032,7 @@ components:
           maxItems: 100
         nextCursor:
           type: string
-          pattern: ^[0-9]{1,18}$
+          pattern: ^[0-9]{1,19}$
         hasMore:
           type: boolean
     Contact:

@@ -1,6 +1,6 @@
 # Fundación Peruana de Cáncer — Sistema de Gestión de Campañas Preventivas y Derivación al Programa SEPA
 
-[Integración y decisiones pendientes con SEPA](02-DOCS/INTEGRACION_SEPA.md) · [OpenAPI externo propuesto](02-DOCS/sepa.openapi.yaml) · [Migración PostgreSQL](database/POSTGRES.md)
+[Integración y decisiones pendientes con SEPA](02-DOCS/INTEGRACION_SEPA.md) · [OpenAPI externo v1.0.0](02-DOCS/campanas.openapi.yaml) · [Migración PostgreSQL](database/POSTGRES.md)
 
 Los PDF originales describen la versión previa del sistema. Para derivaciones y persistencia consulte los documentos anteriores.
 

@@ -8,7 +8,7 @@ import { pool } from '../src/db/postgres';
 
 test('OpenAPI del portal y del servicio de SEPA', async () => {
   await SwaggerParser.validate(structuredClone(openApiSpec) as any);
-  const spec = await SwaggerParser.validate('../02-DOCS/sepa.openapi.yaml');
+  const spec = await SwaggerParser.validate('../02-DOCS/campanas.openapi.yaml');
   assert.equal(Object.keys(spec.paths!).length, 10);
 });
 
@@ -21,7 +21,7 @@ test(
     t.after(async () => {
       await pool!.end();
     });
-    const spec: any = await SwaggerParser.validate('../02-DOCS/sepa.openapi.yaml');
+    const spec: any = await SwaggerParser.validate('../02-DOCS/campanas.openapi.yaml');
     const ajv = new Ajv({ strict: false, validateFormats: false });
     function check(name: string, value: unknown) {
       const validate = ajv.compile(spec.components.schemas[name]);
