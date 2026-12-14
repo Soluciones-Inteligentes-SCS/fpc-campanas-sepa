@@ -124,8 +124,9 @@ export function startSync() {
   async function tick() {
     try {
       await synchronizeOnce();
-    } catch {
-      console.error('Sincronización SEPA incompleta');
+    } catch (e) {
+      // Solo el código: nunca la URL ni la credencial.
+      console.error('Sincronización SEPA incompleta:', e instanceof ApiError ? e.code : (e as Error).message);
     } finally {
       setTimeout(tick, 300000).unref();
     }
