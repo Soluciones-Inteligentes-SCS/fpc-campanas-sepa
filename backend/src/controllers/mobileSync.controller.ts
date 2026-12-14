@@ -1,3 +1,4 @@
+import {projection} from '../sepa/report';
 import { attach, eligible, invalidate, sameConsent } from '../services/evidence';
 import { Request, Response } from 'express';
 import {
@@ -11,7 +12,7 @@ import { UnifiedBeneficiaryRecord } from '../seed-data';
 import { saveStore, store } from '../repositories/store.repository';
 import { projectToMobileCampaignDto } from '../services/campana.service';
 
-export function mobileSyncPull(_req: Request, res: Response) {
+export async function mobileSyncPull(_req: Request, res: Response) {
   const activeMobileCampaigns: CampaignDto[] = store.campanas
     .filter((c) => c.visibleApp && c.estado === 'Activa')
     .map(projectToMobileCampaignDto);
@@ -24,7 +25,7 @@ export function mobileSyncPull(_req: Request, res: Response) {
     .filter((s) => s.activo)
     .map(({ id, name, questions }) => ({ id, name, questions }));
 
-  const recordStatuses: RecordStatusDto[] = store.records
+  const recordStatuses: RecordStatusDto[] = (await projection())
     .filter(
       (r) =>
         r.sepaStatus === 'SENT' ||

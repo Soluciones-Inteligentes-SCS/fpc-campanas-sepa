@@ -1,3 +1,4 @@
+import { manage } from '../sepa/sync';
 import { derivarSepa } from '../sepa/referrals';
 import { scoped } from '../repositories/store.repository';
 import { Router } from 'express';
@@ -62,6 +63,7 @@ webRouter.put('/beneficiarios/:clientId', requireWebAuth(['Administrador','Coord
 webRouter.post('/beneficiarios/import', requireWebAuth(['Administrador','Coordinador']), scoped(importBeneficiarios));
 webRouter.post('/beneficiarios/:clientId/consent', requireWebAuth(['Administrador','Coordinador']), scoped(uploadConsent));
 webRouter.post('/sepa/derivar', requireWebAuth(['Administrador','Coordinador']), scoped(derivarSepa));
+webRouter.post('/sepa/:id/:action', requireWebAuth(['Administrador','Coordinador']), scoped(manage));
 
 // 3. Catálogos de Mantenimiento
 webRouter.post('/catalogos/usuarios', requireWebAuth(['Administrador', 'Coordinador']), scoped(createUsuario));
