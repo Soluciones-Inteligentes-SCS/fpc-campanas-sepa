@@ -60,7 +60,7 @@ flowchart LR
     end
 
     subgraph Web["Sede Central FPC & SEPA"]
-        NEXT["Portal Web de Gestión\nNext.js 14 + React 18 + SheetJS"]
+        NEXT["Portal Web de Gestión\nVite + React 19 + shadcn (Base UI)"]
         DB[("PostgreSQL 16\n(backend/src/db/001.sql)")]
     end
 
@@ -72,7 +72,7 @@ flowchart LR
     API <-->|HTTPS y credencial de servicio| SEPA[Prospectos en SEPA]
 ```
 
-- **Frontend**: Next.js 14.2 (App Router), React 18, TypeScript 5, SheetJS (`xlsx`).
+- **Frontend**: Vite, React 19, TypeScript, Tailwind CSS 4, shadcn sobre Base UI, TanStack Query y Table, React Router 7, SheetJS (`xlsx`). Comparte el sistema de diseño «Síntesis» (tokens, tipografía Onest y componentes `components/ds`) con el repositorio hermano `fpc-front`.
 - **Backend**: Node.js 22 LTS, Express 4, TypeScript 5, `swagger-ui-express` (OpenAPI 3.0.3).
 - **Base de datos** · PostgreSQL 16 para la integración, JSON para la demostración local.
 
@@ -95,13 +95,16 @@ fpc-campanas-sepa/
 │       ├── seed-data.ts                        # Datos iniciales de campañas, catálogos y padrón
 │       └── map-establecimientos.json           # 25 regiones, 196 provincias, 1,874 distritos y 16,623 IPRESS
 ├── frontend/
-│   ├── package.json                            # Scripts y dependencias Next.js 14 + SheetJS
-│   ├── public/
-│   │   └── logo-fundacion.png                  # Logotipo oficial de la Fundación Peruana de Cáncer
-│   └── src/app/
-│       ├── layout.tsx                          # Estructura raíz y tipografía institucional
-│       ├── globals.css                         # Sistema de diseño clínico editorial
-│       └── page.tsx                            # Implementación de las 5 vistas y modales operativos
+│   ├── package.json                            # Scripts y dependencias (Vite, React 19, shadcn/Base UI, SheetJS)
+│   ├── Dockerfile · nginx.conf                 # Compilación estática servida por nginx en el puerto 3000
+│   ├── public/                                 # Logotipos de la Fundación Peruana de Cáncer
+│   └── src/
+│       ├── api/                                # Cliente HTTP, tipos y endpoints de /api/web
+│       ├── components/ds/ · components/ui/     # Sistema de diseño «Síntesis» y primitivos shadcn (copiados de fpc-front)
+│       ├── components/                         # Barra de navegación, filtros, embudo, menú «Agregar prueba», derivación
+│       ├── lib/                                # Formatos, reglas de dominio, derivados y lectura de Excel
+│       ├── pages/                              # Una pantalla por ruta (P-01 a P-22)
+│       └── router.tsx                          # Rutas por rol, con carga diferida por pantalla
 ├── 02-DOCS/                                    # Documentación técnica, funcional y diagramas en Markdown y PDF
 ├── Manual_Usuario_Campanas_SEPA.pdf            # Manual de Usuario en formato PDF listo para impresión
 ├── Manual_Tecnico_Campanas_SEPA.pdf            # Manual Técnico y de Arquitectura en formato PDF
@@ -151,7 +154,7 @@ npm install
 npm run dev
 ```
 
-- **Portal Web**: `http://localhost:3000`
+- **Portal Web**: `http://localhost:3000` (sin `VITE_API_URL`, Vite reenvía `/api` al backend local en el puerto 4000)
 
 ### 3. Compilación para Producción
 
@@ -161,10 +164,10 @@ cd backend
 npm run build
 npm run start
 
-# Compilar Frontend
+# Compilar Frontend (sitio estático en dist/; VITE_API_URL o NEXT_PUBLIC_API_URL fijan la URL del backend)
 cd ../frontend
 npm run build
-npm run start
+npm run preview
 ```
 
 ---
