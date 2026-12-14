@@ -137,6 +137,9 @@ export function scoped(handler: RequestHandler): RequestHandler {
       if (ready) send(response);
     } catch (err) {
       console.error('Error procesando solicitud', (err as {code?:string}).code);
+      if (!res.headersSent && (err as {code?:string}).code==='REFERRAL_LOCKED') {
+        res.status(409); send({error:'REFERRAL_LOCKED'}); return;
+      }
       if (!res.headersSent) { res.status(500); send({error:'REQUEST_FAILED'}); }
     }
   };

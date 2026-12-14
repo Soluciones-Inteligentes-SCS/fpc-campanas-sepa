@@ -173,7 +173,3 @@ export function uploadConsent(req: Request, res: Response) {
   saveStore();
   return res.json({evidenceId:r.evidenceId});
 }
-
-export function derivarSepa(_req: Request, res: Response) {
-  return res.status(503).json({error:'SEPA_NOT_CONFIGURED'});
-}
