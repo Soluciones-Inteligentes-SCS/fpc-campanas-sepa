@@ -1,5 +1,9 @@
 # Fundación Peruana de Cáncer — Sistema de Gestión de Campañas Preventivas y Derivación al Programa SEPA
 
+[Integración y decisiones pendientes con SEPA](02-DOCS/INTEGRACION_SEPA.md) · [OpenAPI externo propuesto](02-DOCS/sepa.openapi.yaml) · [Migración PostgreSQL](database/POSTGRES.md)
+
+Los PDF originales describen la versión previa del sistema. Para derivaciones y persistencia consulte los documentos anteriores.
+
 ![Fundación Peruana de Cáncer](./logo-fundacion.png)
 
 Plataforma integral para la planificación territorial de campañas preventivas y caravanas regionales, gestión del padrón clínico de beneficiarios, derivación trazable al **Programa SEPA** y sincronización bidireccional con el aplicativo móvil Android utilizado en campo (`pe.fpc.campanas`).
@@ -33,9 +37,9 @@ El sistema unifica la operación en sede de la **Fundación Peruana de Cáncer (
 
 | Módulo | Funcionalidades Principales |
 | :--- | :--- |
-| **1. Panorama y embudo SEPA** | Registro continuo de las 5 etapas de conversión clínica SEPA (*Participantes abordados → Con prueba clínica → Sospecha o diagnóstico → En cola de contacto SEPA → Enrolados en Programa SEPA*), indicadores consolidados, campañas recientes y distribución por tipo de cáncer. |
+| **1. Panorama y embudo SEPA** | Seis etapas desde la captación hasta los pacientes activos, contacto efectivo, pérdidas y atribución por campaña. |
 | **2. Campañas** | Creación y edición de campañas estándar y caravanas organizadas con detalle propio por cada día (intervenciones, pruebas de tamizaje, encuestas, región, provincia, distrito, centro poblado, establecimiento de salud y fechas), buscador con botón de limpieza de filtros e impresión de formatos oficiales de encuestas. |
-| **3. Padrón y derivación SEPA** | Consulta por campaña o padrón completo, edición de resultados individuales por examen, derivación grupal a la cola SEPA (`Enviado`) y confirmación de ingreso (`Enrolado SEPA`), exportación a Excel e importación limpia mediante descarga de plantilla oficial `.xlsx` / `.csv`. |
+| **3. Padrón y derivación SEPA** | Validación de evidencia, envío por lotes, seguimiento y enrolamiento confirmado por SEPA. |
 | **4. Cobertura territorial** | Visor cartográfico integrado con cobertura sobre los 16,623 establecimientos de salud registrados en RENIPRESS / SUSALUD. |
 | **5. Catálogos y mantenimiento** | Administración de usuarios (Administradores, Coordinadores y Promotores), tipos de campaña, líneas de tamizaje y subdetalles, vínculos financieros (CECO) y cuestionarios de sensibilización. |
 
@@ -57,7 +61,7 @@ flowchart LR
 
     subgraph Web["Sede Central FPC & SEPA"]
         NEXT["Portal Web de Gestión\nNext.js 14 + React 18 + SheetJS"]
-        DB[("PostgreSQL 15+\n(database/schema.sql)")]
+        DB[("PostgreSQL 16\n(backend/src/db/001.sql)")]
     end
 
     APK <-->|"/api/mobile/*"| API
@@ -65,11 +69,12 @@ flowchart LR
     API --- DTO
     API --- GEO
     API <--> DB
+    API <-->|HTTPS y credencial de servicio| SEPA[Prospectos en SEPA]
 ```
 
 - **Frontend**: Next.js 14.2 (App Router), React 18, TypeScript 5, SheetJS (`xlsx`).
 - **Backend**: Node.js 22 LTS, Express 4, TypeScript 5, `swagger-ui-express` (OpenAPI 3.0.3).
-- **Base de Datos**: PostgreSQL 15+ (`database/schema.sql`) + Persistencia JSON transaccional con datos semilla (`backend/src/seed-data.ts`).
+- **Base de datos** · PostgreSQL 16 para la integración, JSON para la demostración local.
 
 ---
 

@@ -1,11 +1,30 @@
 # Diagrama de Base de Datos y Modelo Entidad-Relación (Web + APK Móvil)
+
+## Esquema operativo campanas
+
+[DDL desplegable](../backend/src/db/001.sql) · [Guía de migración](../database/POSTGRES.md)
+
+```mermaid
+erDiagram
+  participantes o|--o{ registros : identifica
+  registros ||--o{ consentimientos : documenta
+  registros ||--o| derivaciones : origina
+  participantes ||--o{ derivaciones : comparte
+  consentimientos ||--o| derivaciones : acredita
+  derivaciones ||--o| cola : espera
+  derivaciones ||--o{ historial : recibe
+  derivaciones o|--o{ auditoria : registra
+```
+
+La tabla portal conserva configuración y campañas en JSONB. La tabla sync conserva el cursor global de SEPA. Las secciones históricas siguientes describen el diseño de referencia anterior.
+
 **Proyecto:** Sistema de Gestión de Campañas Preventivas y Derivación al Programa SEPA  
 **Institución:** Fundación Peruana de Cáncer (FPC)  
 **Archivo Fuente DDL:** [schema.sql](file:///d:/proyectos/campañas%20SEPA/database/schema.sql) | **Contratos DTO:** [mobile-dtos.ts](file:///d:/proyectos/campañas%20SEPA/shared/mobile-dtos.ts)  
 
 ---
 
-## 1. Diagrama Entidad-Relación General (PostgreSQL Backend)
+## 1. Diagrama histórico de referencia
 
 Este diagrama muestra las **13 tablas** del servidor central en PostgreSQL ([schema.sql](file:///d:/proyectos/campañas%20SEPA/database/schema.sql)) que soportan simultáneamente el **Portal Web de Gestión** y la **Sincronización Bidireccional con el APK (`pe.fpc.campanas`)**.
 
@@ -343,7 +362,7 @@ Esta tabla sirve como guía de referencia rápida para el trabajo conjunto entre
    - En PostgreSQL, las campañas de tipo **Caravanas** guardan su detalle diario en la tabla hija `campana_actividades` (donde cada día tiene sus propios tamizajes, encuestas, distrito y centro de salud).
    - Como la tabla `campaigns` del APK es plana, el backend fusiona automáticamente todas las pruebas (`screenings`) y encuestas (`surveyIds`) de los días de la caravana al responder en `GET /api/mobile/sync/pull`. Así el APK recibe todas las pruebas habilitadas sin necesidad de modificar su esquema Room.
 3. **Sincronización del Estado SEPA y Transcripciones de Voz**:
-   - Cuando en el Portal Web un coordinador deriva pacientes al Programa SEPA (`sepa_status = 'SENT'`) o los marca como enrolados (`sepa_status = 'ENROLLED'`), o cuando el backend procesa un audio enviado por la tableta (`transcription`), esos valores se publican en el arreglo `recordStatuses` de `GET /api/mobile/sync/pull`.
+   - El backend proyecta las confirmaciones de SEPA y las transcripciones en `recordStatuses`. La cola local no acredita recepción.
    - El método `DefaultCampaignRepository.applyRecordStatuses` del APK lee ese arreglo y actualiza las columnas `sepaStatus` y `transcription` en la tabla local `records` usando `clientId` como llave.
 4. **Valores de Enumeración Estrictos**:
    - `form`: `'ADULT'` | `'CHILD'` | `'AWARENESS'`

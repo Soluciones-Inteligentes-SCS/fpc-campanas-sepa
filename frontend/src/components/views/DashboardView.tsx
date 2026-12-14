@@ -115,6 +115,7 @@ export function DashboardView({
               <div className="pipeline-stage-caption">
                 {i === 0
                   ? 'Fichas registradas'
+                  : i===5 ? (stats.enColaSepa ? Math.round(count*100/stats.enColaSepa)+' % de derivados' : 'Sin derivaciones')
                   : stages[i - 1][1]
                     ? Math.round((count * 100) / stages[i - 1][1]) + ' % de la etapa anterior'
                     : 'Sin base de comparación'}

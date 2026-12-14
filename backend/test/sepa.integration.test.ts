@@ -138,6 +138,87 @@ test(
     const dashboard = await call('/bootstrap');
     assert.ok(dashboard.embudo.enColaSepa >= 3);
     assert.equal(dashboard.sync.stale, false);
+    // Opcional en la instancia local con catálogo y agente sembrados.
+    if (process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD) {
+      const origin = new URL(process.env.SEPA_BASE_URL!).origin;
+      let jwt = '';
+      async function internal(path: string, body?: unknown) {
+        const response = await fetch(origin + path, {
+          method: body ? 'POST' : 'GET',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
+          body: JSON.stringify(body),
+        });
+        assert.ok(response.ok, path + ' ' + response.status);
+        return response.json();
+      }
+      jwt = (
+        await internal('/auth/login', {
+          email: process.env.SEED_ADMIN_EMAIL,
+          password: process.env.SEED_ADMIN_PASSWORD,
+        })
+      ).accessToken;
+      const agents = await internal('/agents');
+      const selected = (await fetchRows()).find((row) => row.resumen.status === 'RECEIVED');
+      const person = selected.payload.participant;
+      const second = await call('/beneficiarios/import', {
+        campaignId: campanas.find((c: any) => c.id !== tenant && c.form === 'ADULT').id,
+        rows: [
+          {
+            documento_identidad: person.documentNumber,
+            nombres: person.fullName,
+            resultado: 'Positivo',
+            telefono: person.phone,
+          },
+        ],
+      });
+      const secondId = second.records[0]?.clientId ?? same.clientId;
+      await call('/beneficiarios/' + secondId + '/consent', {
+        templateId: 'CONSENT-ADULT',
+        version: '2026.1',
+        signer: 'Prueba',
+        signedAt: new Date().toISOString(),
+        signatureBase64: PNG.sync.write(png).toString('base64'),
+      });
+      await send([secondId]);
+      await deliver();
+      const otherReferral = (
+        await pool.query('SELECT * FROM campanas.derivaciones WHERE client_id=$1', [secondId])
+      ).rows[0];
+      assert.equal(otherReferral.prospect_id, selected.prospect_id);
+      assert.equal(otherReferral.recibo.result, 'EXISTING_PROSPECT');
+      await internal('/enrollments', {
+        prospectReferralId: selected.referral_id,
+        patient: {
+          fullName: person.fullName,
+          primaryPhone: person.phone,
+          birthDate: '1998-05-02',
+          dni: person.documentNumber,
+          documentType: 'DNI',
+        },
+        followUp: { type: 'CALL', agentId: agents[0].id, completedAt: new Date().toISOString() },
+        affiliationType: 'SELF',
+        healthPhase: 'SIGNS_AND_SYMPTOMS',
+        contacts: [{ role: 'PRIMARY', source: 'PATIENT' }],
+        symptomReport: {
+          hasDiscomfort: false,
+          checkupMotivation: 'Control',
+          hasMedicalConsultation: false,
+          noMedicalConsultationReason: 'Pendiente',
+        },
+      });
+      await synchronize();
+      const after = await call('/bootstrap');
+      assert.equal(after.embudo.enroladosSepa, dashboard.embudo.enroladosSepa + 1);
+      assert.equal(after.embudo.previos, dashboard.embudo.previos + 1);
+      assert.equal(
+        after.store.records.find((r: any) => r.clientId === selected.client_id).sepa.status,
+        'ENROLLED',
+      );
+      assert.equal(
+        after.store.records.find((r: any) => r.clientId === secondId).sepa.status,
+        'ALREADY_ENROLLED',
+      );
+    }
     const pull = 'http://127.0.0.1:' + port + '/mobile/sync/pull';
     assert.equal((await fetch(pull)).status, 401);
     const mobileToken = signJwtToken({ ...admin, rol: 'Promotor' }, true).token;

@@ -34,12 +34,13 @@ Al ingresar al sistema, la parte superior muestra el encabezado institucional co
 Esta vista ofrece a las jefaturas y coordinadores un resumen actualizado del impacto de las campañas y del flujo de derivación de pacientes.
 
 #### Embudo de campaña y derivación al Programa SEPA
-El cuadro central presenta las cinco etapas por las que transita cada persona atendida:
+El cuadro central presenta seis indicadores que se pueden consultar por campaña:
 1. **Participantes abordados**: Total de personas registradas en jornadas de tamizaje y charlas de sensibilización.
 2. **Con prueba clínica**: Personas a las que se les realizó al menos un examen preventivo.
 3. **Sospecha o diagnóstico**: Pacientes cuyos resultados requieren contacto prioritario y seguimiento médico.
-4. **En cola de contacto SEPA**: Casos que ya fueron derivados por la coordinación hacia el equipo de contacto telefónico del Programa SEPA.
-5. **Enrolados en Programa SEPA**: Pacientes que aceptaron formalmente su incorporación al programa de navegación y acompañamiento.
+4. **Derivaciones recibidas** incluye todos los envíos aceptados por SEPA.
+5. **Contacto efectivo** requiere una fecha de primer contacto.
+6. **Pacientes activos** cuenta nuevos enrolamientos atribuidos que siguen activos. SEPA puede enrolar sin haber informado una fecha de primer contacto.
 
 Debajo del embudo se muestran cuatro indicadores resumidos:
 - **Campañas activas / históricas**
@@ -123,17 +124,17 @@ En la barra de herramientas puede filtrar por:
 - **Botón `Limpiar filtros`**: Restablece de inmediato todos los selectores y el buscador para volver a mostrar la totalidad de los registros sin restricciones.
 
 #### Derivación de pacientes al Programa SEPA
-1. Identifique en la tabla a los beneficiarios con resultado **Sospecha** o **Positivo** (cuentan con una casilla de selección habilitada en la primera columna).
-2. Marque uno o varios pacientes y pulse el botón **`Enviar seleccionados a SEPA`**:
-   - El estado de los pacientes seleccionados cambia a **`Enviado`**, quedando incorporados en la bandeja de contacto del Programa SEPA.
-3. Una vez que el equipo de seguimiento confirma la aceptación del paciente, selecciónelo y pulse **`Marcar Enrolado SEPA`**:
-   - El registro pasa al estado **`Enrolado SEPA`** y se actualiza automáticamente la métrica de enrolamiento en el panel principal.
+1. En **Por derivar**, use **Completar datos** para resolver faltantes. Adjunte la firma PNG con nombre del firmante y fecha de Lima.
+2. Seleccione fichas elegibles y pulse **Derivar a SEPA**. Verifique los datos personales, el resultado y las campañas antes de confirmar el envío.
+3. **En cola** indica que falta el recibo. Si el servicio cae, el sistema reintenta automáticamente. En **No se pudo derivar** revise el motivo antes de reintentar.
+4. En **En SEPA**, despliegue los intentos para consultar las fechas, historial y resultado. La confirmación de enrolamiento llega de SEPA.
+5. Para corregir el celular en SEPA utilice la acción de la derivación. Un cierre por datos incorrectos permite solicitar reapertura tras corregir el contacto. La anulación exige motivo. Si cambia la revisión, actualice la ficha antes de continuar.
 
 #### Edición de resultados de un beneficiario (`Editar`)
 Al pulsar **`Editar`** en la fila de un paciente, se abre una ventana donde el coordinador puede actualizar:
 - El resultado individual de cada prueba realizada (*Sospecha*, *Positivo* o *Negativo*).
 - Si el paciente **Requiere seguimiento** (*Sí* / *No*).
-- El estado del **Consentimiento firmado** (*Firmado*, *No firmado* o *Pendiente*).
+- Documento, celular, nombre y constancia de consentimiento antes del envío. Cambiar identidad invalida la evidencia previa.
 
 Al guardar los cambios, el sistema actualiza automáticamente el resultado global del paciente y su condición para el Programa SEPA.
 
