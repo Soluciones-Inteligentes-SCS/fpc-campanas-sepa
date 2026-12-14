@@ -47,7 +47,7 @@ function sanitizeStore(state: StoreState): StoreState {
     state.centrosSalud = Array.from(byId.values());
   }
   state.campanas = (state.campanas || []).filter(
-    (c) => !/aasasa/i.test(c.nombre) && !/^camapaña/i.test(c.nombre)
+    (c) => !/aasasa/i.test(c.nombre) && !/^camapaña/i.test(c.nombre),
   );
   // Asegura que todos los usuarios tengan su hash criptográfico scrypt inicializado
   const defaultHash = hashPassword('FpcSepa2026!');
@@ -55,10 +55,7 @@ function sanitizeStore(state: StoreState): StoreState {
     if (!u.estadoCuenta) {
       u.estadoCuenta = 'ACTIVA';
     }
-    if (
-      u.estadoCuenta === 'ACTIVA' &&
-      (!u.passwordHash || !u.passwordHash.startsWith('scrypt$'))
-    ) {
+    if (u.estadoCuenta === 'ACTIVA' && (!u.passwordHash || !u.passwordHash.startsWith('scrypt$'))) {
       u.passwordHash = defaultHash;
     }
     if (u.requiere2FA === undefined) {
@@ -106,48 +103,100 @@ function state() {
 
 // Los controladores existentes acceden al estado de su propia solicitud.
 export const store = new Proxy({} as StoreState, {
-  get: (_, key) => Reflect.get(state(),key),
-  set: (_, key, value) => Reflect.set(state(),key,value),
+  get: (_, key) => Reflect.get(state(), key),
+  set: (_, key, value) => Reflect.set(state(), key, value),
   ownKeys: () => Reflect.ownKeys(state()),
-  getOwnPropertyDescriptor: (_,key) => Reflect.getOwnPropertyDescriptor(state(),key)
+  getOwnPropertyDescriptor: (_, key) => Reflect.getOwnPropertyDescriptor(state(), key),
 });
 
 export function scoped(handler: RequestHandler): RequestHandler {
-  return async (req,res,next) => {
+  return async (req, res, next) => {
     const send = res.json.bind(res);
     try {
-      if (!pool) return await handler(req,res,next);
+      if (!pool) return await handler(req, res, next);
       let response: unknown;
       let ready = false;
-      res.json = body => { response = body; ready = true; return res; };
-      await transaction(async db => {
-        const lock = req.method === 'GET' ? 'FOR SHARE' : 'FOR UPDATE';
+      res.json = (body) => {
+        response = body;
+        ready = true;
+        return res;
+      };
+      await transaction(async (db) => {
+        const readOnly = req.method === 'GET' || !!req.params.action;
+        // Las consultas a SEPA no deben tomar el bloqueo de escritura del portal.
+        const lock = req.params.action ? '' : readOnly ? 'FOR SHARE' : 'FOR UPDATE';
         const portal = (await db.query('SELECT data FROM campanas.portal ' + lock)).rows[0].data;
-        const records = (await db.query('SELECT data FROM campanas.registros ORDER BY orden DESC')).rows.map(r=>r.data);
-        const previous = new Map(records.map(r=>[r.clientId,JSON.stringify(r)]));
-        const scope = {state:{...portal,records} as StoreState, db, dirty:false};
-        await context.run(scope, async () => { await handler(req,res,next); });
+        const user = (req as typeof req & { authUser?: { sub: string; rol: string; mobile?: boolean } })
+          .authUser;
+        if (
+          user &&
+          !portal.usuarios.some(
+            (u: StoreState['usuarios'][number]) =>
+              u.id === user.sub && u.activo && (user.mobile || user.rol === u.rol),
+          )
+        ) {
+          res.status(403).json({ error: 'ACCOUNT_DISABLED' });
+          return;
+        }
+        const selected = req.params.clientId
+          ? [req.params.clientId]
+          : req.path === '/sepa/derivar'
+            ? Array.isArray(req.body?.clientIds)
+              ? req.body.clientIds.filter((id: unknown) => typeof id === 'string').slice(0, 1000)
+              : []
+            : null;
+        const all = ['/bootstrap', '/sync/pull', '/beneficiarios/import'].includes(req.path);
+        const field = readOnly ? "data - 'signatureBase64' - 'audioBase64'" : 'data';
+        const records =
+          all || selected
+            ? (
+                await db.query(
+                  'SELECT ' +
+                    field +
+                    ' AS data FROM campanas.registros ' +
+                    (selected ? 'WHERE client_id=ANY($1) ' : '') +
+                    'ORDER BY orden DESC',
+                  selected ? [selected] : [],
+                )
+              ).rows.map((r) => r.data)
+            : [];
+        const previous = new Map(
+          readOnly ? [] : records.map((r) => [r.clientId, JSON.stringify(r)] as const),
+        );
+        const scope = { state: { ...portal, records } as StoreState, db, dirty: false };
+        await context.run(scope, async () => {
+          await handler(req, res, next);
+        });
         if (!scope.dirty) return;
-        const {records: updated,...data} = scope.state;
-        await db.query('UPDATE campanas.portal SET data=$1',[data]);
+        if (readOnly) throw Error('Escritura inesperada');
+        const { records: updated, ...data } = scope.state;
+        await db.query('UPDATE campanas.portal SET data=$1', [data]);
         for (const record of updated.slice().reverse()) {
-          if (previous.get(record.clientId) !== JSON.stringify(record)) await persistRecord(db,record);
+          if (previous.get(record.clientId) !== JSON.stringify(record)) await persistRecord(db, record);
         }
       });
       if (ready) send(response);
     } catch (err) {
-      console.error('Error procesando solicitud', (err as {code?:string}).code);
-      if (!res.headersSent && (err as {code?:string}).code==='REFERRAL_LOCKED') {
-        res.status(409); send({error:'REFERRAL_LOCKED'}); return;
+      console.error('Error procesando solicitud', (err as { code?: string }).code);
+      if (!res.headersSent && (err as { code?: string }).code === 'REFERRAL_LOCKED') {
+        res.status(409);
+        send({ error: 'REFERRAL_LOCKED' });
+        return;
       }
-      if (!res.headersSent) { res.status(500); send({error:'REQUEST_FAILED'}); }
+      if (!res.headersSent) {
+        res.status(500);
+        send({ error: 'REQUEST_FAILED' });
+      }
     }
   };
 }
 
 export function saveStore(): void {
   const scope = context.getStore();
-  if (scope) { scope.dirty = true; return; }
+  if (scope) {
+    scope.dirty = true;
+    return;
+  }
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -156,5 +205,5 @@ export function saveStore(): void {
 
 export const otpChallenges = new Map<
   string,
-  { email: string; otp: string; attempts:number; expiresAt: number; userId: string }
+  { email: string; otp: string; attempts: number; expiresAt: number; userId: string }
 >();

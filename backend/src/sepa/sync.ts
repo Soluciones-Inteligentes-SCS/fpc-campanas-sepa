@@ -21,6 +21,7 @@ async function apply(db: PoolClient, s: Summary, expected?: string) {
     !uuid.test(s.referralId) ||
     !uuid.test(s.prospectId) ||
     !statuses.includes(s.status) ||
+    typeof s.revision !== 'string' ||
     !/^\d{1,19}$/.test(s.revision) ||
     typeof s.activePatient !== 'boolean' ||
     !Number.isInteger(s.contactAttempts) ||
@@ -28,9 +29,12 @@ async function apply(db: PoolClient, s: Summary, expected?: string) {
   )
     throw Error('INVALID_SUMMARY');
   const d = (
-    await db.query('SELECT * FROM campanas.derivaciones WHERE id::text=$1', [s.externalReferralId])
+    await db.query('SELECT * FROM campanas.derivaciones WHERE id=$1', [
+      uuid.test(s.externalReferralId) ? s.externalReferralId : null,
+    ])
   ).rows[0];
   if (!d) {
+    if (expected) throw Error('UNEXPECTED_REFERRAL');
     await db.query(
       "INSERT INTO campanas.auditoria(actor,accion,detalle) VALUES('sync','UNKNOWN_REFERRAL',$1)",
       [{ referralId: s.referralId }],
@@ -74,7 +78,13 @@ export async function synchronize() {
       const more = await transaction(async (db) => {
         const current = (await db.query('SELECT cursor_text FROM campanas.sync FOR UPDATE')).rows[0];
         if (current.cursor_text !== cursor) return false;
-        for (const s of page.items) await apply(db, s);
+        let previous = BigInt(cursor);
+        for (const s of page.items) {
+          if (BigInt(s.revision) <= previous) throw Error('UNORDERED_PAGE');
+          await apply(db, s);
+          previous = BigInt(s.revision);
+        }
+        if (previous !== BigInt(page.nextCursor)) throw Error('INVALID_CURSOR');
         await db.query(
           `UPDATE campanas.sync SET cursor_text=$1,ultima=CASE WHEN $2 THEN ultima ELSE now() END,
           error=NULL`,

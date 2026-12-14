@@ -49,16 +49,21 @@ export function updateBeneficiario(req: Request, res: Response) {
     updatedAt: new Date().toISOString(),
   };
 
-  if (!['DNI','CE','CPP'].includes(updated.documentType ?? 'DNI')) return res.status(400).json({error:'DOCUMENT_TYPE'});
-  if (current.dni!==updated.dni || current.fullName!==updated.fullName ||
-      (current.documentType ?? 'DNI')!==(updated.documentType ?? 'DNI')) invalidate(updated);
+  if (!['DNI', 'CE', 'CPP'].includes(updated.documentType ?? 'DNI'))
+    return res.status(400).json({ error: 'DOCUMENT_TYPE' });
+  if (
+    current.dni !== updated.dni ||
+    current.fullName !== updated.fullName ||
+    (current.documentType ?? 'DNI') !== (updated.documentType ?? 'DNI')
+  )
+    invalidate(updated);
   if (body.consentStatus === 'REFUSED') {
-    updated.consentStatus='REFUSED';
+    updated.consentStatus = 'REFUSED';
     invalidate(updated);
   }
   store.records[idx] = updated;
   saveStore();
-  return res.json(updated);
+  return res.json({ ...updated, signatureBase64: null, audioBase64: null });
 }
 
 export function importBeneficiarios(req: Request, res: Response) {
@@ -79,6 +84,7 @@ export function importBeneficiarios(req: Request, res: Response) {
   }
 
   const campana = store.campanas.find((c) => c.id === campaignId);
+  if (!campana) return res.status(404).json({ error: 'CAMPAIGN_NOT_FOUND' });
   const defaultExams = campana ? Object.values(campana.screenings).flat() : [];
 
   const created: UnifiedBeneficiaryRecord[] = [];
@@ -90,7 +96,7 @@ export function importBeneficiarios(req: Request, res: Response) {
       Positivo: 'POSITIVE',
       Negativo: 'NEGATIVE',
     };
-    const screeningResult = row.resultado ? mapRes[row.resultado] ?? 'NEGATIVE' : null;
+    const screeningResult = row.resultado ? (mapRes[row.resultado] ?? 'NEGATIVE') : null;
     const eligible = screeningResult === 'SUSPECTED' || screeningResult === 'POSITIVE';
 
     const examResults: Record<string, 'NEGATIVE' | 'SUSPECTED' | 'POSITIVE'> = {};
@@ -99,7 +105,7 @@ export function importBeneficiarios(req: Request, res: Response) {
     }
 
     const rec: UnifiedBeneficiaryRecord = {
-      clientId: `imp-${crypto.randomUUID().slice(0, 8)}`,
+      clientId: `imp-${crypto.randomUUID()}`,
       campaignId,
       workdayId: 'wd-import',
       form: campana?.form || 'ADULT',
@@ -125,10 +131,10 @@ export function importBeneficiarios(req: Request, res: Response) {
       observationText: 'Importado desde plantilla Excel',
       surveyAnswers: {},
       consentStatus: row.consentimiento === 'No' ? 'REFUSED' : 'PENDING',
-      consentTemplateId: 'CONSENT-ADULT',
-      consentTemplateVersion: '2026.1',
-      consentSignerName: String(row.nombres).trim(),
-      consentSignerRole: 'SELF',
+      consentTemplateId: null,
+      consentTemplateVersion: null,
+      consentSignerName: null,
+      consentSignerRole: null,
       consentDecidedAt: null,
       signatureBase64: null,
       audioBase64: null,
@@ -140,9 +146,7 @@ export function importBeneficiarios(req: Request, res: Response) {
       updatedAt: new Date().toISOString(),
     };
 
-    const existingIdx = store.records.findIndex(
-      (r) => r.campaignId === campaignId && r.dni === rec.dni
-    );
+    const existingIdx = store.records.findIndex((r) => r.campaignId === campaignId && r.dni === rec.dni);
     if (existingIdx >= 0) {
       // Una segunda importación nunca sustituye la evidencia ni el historial de una ficha.
       continue;
@@ -157,19 +161,21 @@ export function importBeneficiarios(req: Request, res: Response) {
 }
 
 export function uploadConsent(req: Request, res: Response) {
-  const index = store.records.findIndex(r=>r.clientId===req.params.clientId);
-  if (index<0) return res.status(404).json({error:'RECORD_NOT_FOUND'});
-  const r = {...store.records[index]};
+  const index = store.records.findIndex((r) => r.clientId === req.params.clientId);
+  if (index < 0) return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
+  const r = { ...store.records[index] };
   const { templateId, version, signer, signedAt, signatureBase64 } = req.body;
-  if (typeof signer!=='string' || typeof signedAt!=='string') return res.status(400).json({error:'INVALID_CONSENT'});
-  r.consentTemplateId=templateId;
-  r.consentTemplateVersion=version;
-  r.consentSignerRole=r.form==='CHILD'?'GUARDIAN':'SELF';
-  r.consentSignerName=signer.trim();
-  r.consentDecidedAt=signedAt;
+  if (typeof signer !== 'string' || typeof signedAt !== 'string')
+    return res.status(400).json({ error: 'INVALID_CONSENT' });
+  r.consentTemplateId = templateId;
+  r.consentTemplateVersion = version;
+  r.consentSignerRole = r.form === 'CHILD' ? 'GUARDIAN' : 'SELF';
+  r.consentSignerName = signer.trim();
+  r.consentDecidedAt = signedAt;
   delete r.evidenceId;
-  if (!attach(r,signatureBase64,store.consentTemplates)) return res.status(422).json({error:'INVALID_CONSENT'});
-  store.records[index]=r;
+  if (!attach(r, signatureBase64, store.consentTemplates))
+    return res.status(422).json({ error: 'INVALID_CONSENT' });
+  store.records[index] = r;
   saveStore();
-  return res.json({evidenceId:r.evidenceId});
+  return res.json({ evidenceId: r.evidenceId });
 }

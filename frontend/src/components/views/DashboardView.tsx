@@ -125,6 +125,9 @@ export function DashboardView({
         <div className="sepa-filter">
           <strong>{stats.enroladosSepa} enrolamientos atribuidos</strong>
           <span>{stats.previos} ya enrolados</span>
+          <span>{stats.intentos} intentos de contacto</span>
+          {stats.horasContacto != null && <span>Primer contacto en {stats.horasContacto} h de media</span>}
+          {stats.horasEnrolamiento != null && <span>Enrolamiento en {stats.horasEnrolamiento} h de media</span>}
           {Object.entries(stats.cierres || {}).map(([key, value]) => (
             <span key={key}>
               {label(key)} · {String(value)}
