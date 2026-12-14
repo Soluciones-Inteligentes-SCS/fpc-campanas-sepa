@@ -102,11 +102,28 @@ export async function synchronize() {
   }
 }
 
+let running: Promise<void> | null = null;
+export function synchronizeOnce() {
+  // Una sola sincronización a la vez: el temporizador y el botón comparten la ejecución.
+  running ??= synchronize().finally(() => (running = null));
+  return running;
+}
+
+export async function syncNow(_req: Request, res: Response) {
+  if (!currentDb() || !configured()) return res.status(503).json({ error: 'NOT_CONFIGURED' });
+  try {
+    await synchronizeOnce();
+    return res.json({ ok: true });
+  } catch (e) {
+    return res.status(502).json({ error: e instanceof ApiError ? e.code : 'SYNC_FAILED' });
+  }
+}
+
 export function startSync() {
   if (!configured()) return;
   async function tick() {
     try {
-      await synchronize();
+      await synchronizeOnce();
     } catch {
       console.error('Sincronización SEPA incompleta');
     } finally {
