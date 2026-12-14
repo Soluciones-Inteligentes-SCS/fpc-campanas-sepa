@@ -32,6 +32,7 @@ export class ApiError extends Error {
     public code: string,
     public retryable: boolean,
     public errors?: unknown,
+    public detail?: string,
   ) {
     super(code);
   }
@@ -58,10 +59,12 @@ export async function api(path: string, body?: unknown, method = body ? 'POST' :
         response.status >= 500 || response.status === 429,
         data?.errors,
       );
-    if (!data) throw Error();
+    if (!data) throw Error('RESPUESTA_NO_JSON');
     return data;
   } catch (e) {
     if (e instanceof ApiError) throw e;
-    throw new ApiError(503, 'UNAVAILABLE', true);
+    const cause = (e as { cause?: { code?: string } }).cause;
+    // Solo el tipo técnico del fallo (p. ej. UND_ERR_CONNECT_TIMEOUT), nunca la URL ni la credencial.
+    throw new ApiError(503, 'UNAVAILABLE', true, undefined, cause?.code ?? (e as Error).message);
   }
 }
