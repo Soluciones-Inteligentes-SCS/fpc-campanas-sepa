@@ -92,11 +92,11 @@ import type { RequestHandler } from 'express';
 import type { PoolClient } from 'pg';
 import { persistRecord, pool, transaction } from '../db/postgres';
 
-const local = pool ? undefined : loadStore();
+let local: StoreState | undefined;
 const context = new AsyncLocalStorage<{ state: StoreState; db: PoolClient; dirty: boolean }>();
 export const currentDb = () => context.getStore()?.db;
 function state() {
-  const value = context.getStore()?.state ?? local;
+  const value = context.getStore()?.state ?? (pool ? undefined : (local ??= loadStore()));
   if (!value) throw Error('Operación fuera de transacción');
   return value;
 }

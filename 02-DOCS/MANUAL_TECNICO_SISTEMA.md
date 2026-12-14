@@ -1,4 +1,7 @@
 # Manual Técnico y de Arquitectura
+
+> Para la versión integrada consulte [el contrato y procedimiento de operación](INTEGRACION_SEPA.md). El DDL histórico se conserva como referencia.
+
 **Sistema de Gestión de Campañas Preventivas y Derivación al Programa SEPA**  
 **Fundación Peruana de Cáncer**  
 **Versión:** 1.0  
@@ -29,7 +32,7 @@ flowchart LR
     end
 
     subgraph Datos["Persistencia"]
-        PG[("Base de Datos PostgreSQL\n(database/schema.sql)")]
+        PG[("Base de Datos PostgreSQL\n(backend/src/db/001.sql)")]
     end
 
     WEB <-->|"HTTPS / JSON\n(/api/web/*)"| API
@@ -47,7 +50,7 @@ flowchart LR
 | **Backend API** | Node.js 22 LTS, Express 4, TypeScript 5 | `backend/src/server.ts` | Motor de reglas de negocio, consolidación de actividades de caravanas, cálculo de elegibilidad SEPA, procesamiento de importaciones y exposición de servicios para web y móvil. |
 | **Catálogo Territorial** | GeoJSON / JSON indexado | `backend/src/map-establecimientos.json` | Base territorial sincronizada con el visor cartográfico nacional (25 departamentos, 196 provincias, 1,874 distritos y 16,623 establecimientos de salud registrados en RENIPRESS/SUSALUD). |
 | **Contratos de Interfaz** | TypeScript Interfaces | `shared/mobile-dtos.ts` | Definición formal de las 14 estructuras de intercambio de datos entre el servidor central y la aplicación móvil Android. |
-| **Esquema de Base de Datos** | PostgreSQL 15+ | `database/schema.sql` | Definición DDL de tablas maestras, planificación territorial, cronograma de caravanas, jornadas móviles, padrón clínico y auditoría de derivación SEPA. |
+| **Persistencia operativa** | PostgreSQL 16 | `backend/src/db/001.sql` | Esquema campanas y migración con npm run migrate. |
 | **Especificación OpenAPI** | OpenAPI 3.0.3 / Swagger UI | `backend/src/openapi.ts` | Documentación técnica ejecutable de los servicios REST, disponible en el servidor backend bajo la ruta `/api-docs`. |
 
 ---
@@ -83,7 +86,7 @@ campañas SEPA/
 
 ---
 
-## 4. Modelo de Datos Relacional ([schema.sql](file:///d:/proyectos/campañas%20SEPA/database/schema.sql))
+## 4. Modelo histórico de referencia
 
 El diseño de base de datos normaliza la operación web y mantiene correspondencia directa con las tablas locales (`campanas.db`) del aplicativo móvil.
 
@@ -136,7 +139,7 @@ Cuando un coordinador edita los resultados por examen de un beneficiario (`PUT /
    - Si todos los exámenes practicados son `NEGATIVE`, el resultado global es `NEGATIVE`.
 2. **Transición de estado SEPA**:
    - Todo paciente con resultado global `POSITIVE` o `SUSPECTED` queda marcado con `appliesSepa = true` y, si no había sido enviado previamente, pasa automáticamente al estado `PENDING_SEND` (*Por enviar*).
-   - Cuando el coordinador selecciona un grupo de pacientes elegibles y ejecuta la derivación (`POST /api/web/sepa/derivar`), los registros transicionan a `SENT` (*Enviado a cola SEPA*) o `ENROLLED` (*Enrolado en Programa SEPA*).
+   - Al confirmar desde sede se encola una copia estable. Solo el recibo acredita la recepción y SEPA determina el enrolamiento.
    - Estos estados se exponen en el arreglo `recordStatuses` del endpoint `GET /api/mobile/sync/pull`, permitiendo que la tableta Android actualice el estado del paciente en su almacenamiento local.
 
 ---
@@ -155,7 +158,7 @@ El servidor backend expone su documentación técnica interactiva (Swagger UI) e
 | `PUT` | `/api/web/campanas/:id` | Actualiza los datos generales, tamizajes, territorio o cronograma de actividades de una campaña existente. |
 | `PUT` | `/api/web/beneficiarios/:clientId` | Actualiza los resultados por examen, indicador de seguimiento y estado de consentimiento de un beneficiario. |
 | `POST` | `/api/web/beneficiarios/import` | Procesa e inserta un lote de beneficiarios validado desde la plantilla oficial Excel (`.xlsx`, `.xls`) o CSV (`.csv`). |
-| `POST` | `/api/web/sepa/derivar` | Actualiza en bloque el estado SEPA (`SENT` o `ENROLLED`) de los beneficiarios seleccionados. |
+| `POST` | `/api/web/sepa/derivar` | Devuelve 202 y un resultado por ficha. Consultar el estado en bootstrap. |
 | `POST` / `PATCH` | `/api/web/catalogos/usuarios` | Creación y activación/desactivación de usuarios del sistema. |
 | `POST` / `PATCH` | `/api/web/catalogos/tipos-campana` | Creación y activación/desactivación de tipos de campaña. |
 | `POST` / `PATCH` | `/api/web/catalogos/tamizajes` | Creación y activación/desactivación de líneas de tamizaje y sus exámenes. |
@@ -175,7 +178,7 @@ El servidor backend expone su documentación técnica interactiva (Swagger UI) e
 | `PUT` | `/api/mobile/records/:clientId` | `RecordDto` | Recepción de ficha clínica registrada en tableta Android. |
 | `PUT` | `/api/mobile/records/:clientId/signature` | `image/png` / Base64 | Recepción de la firma digitalizada del consentimiento informado. |
 | `PUT` | `/api/mobile/records/:clientId/audio` | Audio binario | Recepción de nota de voz clínica y generación de transcripción asociada al registro. |
-| `POST` | `/api/mobile/records/:clientId/sepa-referral` | `{ status: 'SENT' }` | Solicitud directa de derivación al Programa SEPA enviada desde el aplicativo móvil. |
+| `POST` | `/api/mobile/records/:clientId/sepa-referral` | 202 PENDING_REVIEW o 200 si ya se recibió en SEPA | La sede confirma el envío. |
 
 ---
 

@@ -2,7 +2,7 @@ export const openApiSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Fundación Peruana de Cáncer — API de Campañas, Programa SEPA y Sincronización Móvil',
-    version: '1.0.0',
+    version: '1.1.0',
     description:
       'Especificación OpenAPI 3.0 completa de la API REST que unifica el Portal Web de Gestión de Campañas / Derivación al Programa SEPA (`/api/web/*`) y los contratos de sincronización bidireccional extraídos del aplicativo Android `pe.fpc.campanas` (`/api/mobile/*`).',
     contact: {
@@ -19,7 +19,7 @@ export const openApiSpec = {
     {
       name: '1. App Móvil — Autenticación OTP (pe.fpc.campanas)',
       description:
-        'Flujo de login en 2 pasos con desafío OTP (`AuthRemoteDataSource` en `app-debug.apk`). Password de prueba: `sepa2026`, OTP de prueba: `482910`.',
+        'Flujo de login en 2 pasos con desafío OTP (`AuthRemoteDataSource` en `app-debug.apk`). En PostgreSQL utiliza contraseña institucional y OTP por correo.',
     },
     {
       name: '2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)',
@@ -38,6 +38,7 @@ export const openApiSpec = {
     },
   ],
   components: {
+    securitySchemes: { session: {type:'http',scheme:'bearer',bearerFormat:'JWT'} },
     schemas: {
       LoginRequest: {
         type: 'object',
@@ -427,6 +428,7 @@ export const openApiSpec = {
     },
     '/api/mobile/sync/pull': {
       get: {
+        security: [{session:[]}],
         tags: ['2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)'],
         summary: 'Descargar campañas activas, tamizajes, encuestas, plantillas de consentimiento y estados SEPA',
         parameters: [
@@ -452,6 +454,7 @@ export const openApiSpec = {
     },
     '/api/mobile/workdays/{clientId}': {
       put: {
+        security: [{session:[]}],
         tags: ['2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)'],
         summary: 'Sincronizar apertura o cierre de jornada de trabajo (`WorkdayDto`)',
         parameters: [
@@ -477,6 +480,7 @@ export const openApiSpec = {
     },
     '/api/mobile/records/{clientId}': {
       put: {
+        security: [{session:[]}],
         tags: ['2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)'],
         summary: 'Sincronizar ficha de beneficiario registrada en la App (`RecordDto`)',
         parameters: [
@@ -504,6 +508,7 @@ export const openApiSpec = {
     },
     '/api/mobile/records/{clientId}/signature': {
       put: {
+        security: [{session:[]}],
         tags: ['2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)'],
         summary: 'Subir firma digital manuscrita del consentimiento informado (PNG binario o Base64)',
         parameters: [
@@ -541,6 +546,7 @@ export const openApiSpec = {
     },
     '/api/mobile/records/{clientId}/audio': {
       put: {
+        security: [{session:[]}],
         tags: ['2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)'],
         summary: 'Subir nota de voz clínica y generar transcripción para `RecordStatusDto`',
         parameters: [
@@ -565,8 +571,9 @@ export const openApiSpec = {
     },
     '/api/mobile/records/{clientId}/sepa-referral': {
       post: {
+        security: [{session:[]}],
         tags: ['2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)'],
-        summary: 'Derivar beneficiario directamente a la cola SEPA desde la pestaña Contacto de la App',
+        summary: 'Consultar la aceptación o solicitar revisión en sede',
         parameters: [
           {
             name: 'clientId',
@@ -576,13 +583,16 @@ export const openApiSpec = {
           },
         ],
         responses: {
-          '200': { description: 'Beneficiario marcado como `sepaStatus: SENT`' },
+          '200': {description:'Derivación recibida previamente en SEPA'},
+          '202': {description:'PENDING_REVIEW. Requiere confirmación desde sede'},
+          '422': {description:'Faltan resultado elegible o evidencia'},
           '404': { description: 'Ficha no encontrada (`RECORD_NOT_FOUND`)' },
         },
       },
     },
     '/api/web/bootstrap': {
       get: {
+        security: [{session:[]}],
         tags: ['3. Portal Web — Campañas, Beneficiarios y Derivación SEPA'],
         summary: 'Obtener KPIs, métricas del embudo clínico SEPA y estado completo de campañas, padrón y catálogos',
         responses: {
@@ -594,6 +604,7 @@ export const openApiSpec = {
     },
     '/api/web/campanas': {
       post: {
+        security: [{session:[]}],
         tags: ['3. Portal Web — Campañas, Beneficiarios y Derivación SEPA'],
         summary: 'Crear una nueva campaña (Estándar o Caravana organizada por días)',
         requestBody: {
@@ -640,6 +651,7 @@ export const openApiSpec = {
     },
     '/api/web/campanas/{id}': {
       put: {
+        security: [{session:[]}],
         tags: ['3. Portal Web — Campañas, Beneficiarios y Derivación SEPA'],
         summary: 'Actualizar configuración, territorio, tamizajes o actividades de una campaña existente',
         parameters: [
@@ -666,6 +678,7 @@ export const openApiSpec = {
     },
     '/api/web/beneficiarios/{clientId}': {
       put: {
+        security: [{session:[]}],
         tags: ['3. Portal Web — Campañas, Beneficiarios y Derivación SEPA'],
         summary: 'Actualizar resultados por examen, requerimiento de seguimiento o estado de consentimiento de un beneficiario',
         parameters: [
@@ -688,7 +701,9 @@ export const openApiSpec = {
                     example: { examen_clinico: 'SUSPECTED', mamografia: 'POSITIVE' },
                   },
                   followUp: { type: 'boolean', example: true },
-                  consentStatus: { type: 'string', enum: ['SIGNED', 'REFUSED', 'PENDING'], example: 'SIGNED' },
+                  consentStatus: {type:'string',enum:['REFUSED']},
+                  fullName:{type:'string'}, phone:{type:'string'}, dni:{type:'string'},
+                  documentType:{type:'string',enum:['DNI','CE','CPP']},
                 },
               },
             },
@@ -702,6 +717,7 @@ export const openApiSpec = {
     },
     '/api/web/beneficiarios/import': {
       post: {
+        security: [{session:[]}],
         tags: ['3. Portal Web — Campañas, Beneficiarios y Derivación SEPA'],
         summary: 'Importar lote de beneficiarios desde plantilla Excel / CSV hacia una campaña',
         requestBody: {
@@ -737,40 +753,55 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/web/beneficiarios/{clientId}/consent': {
+      post: {
+        security: [{session:[]}],
+        summary:'Conservar evidencia de la plantilla firmada',
+        parameters:[{name:'clientId',in:'path',required:true,schema:{type:'string'}}],
+        requestBody:{required:true,content:{'application/json':{schema:{
+          type:'object',required:['templateId','version','signer','signedAt','signatureBase64'],
+          properties:{templateId:{type:'string'},version:{type:'string'},signer:{type:'string'},
+            signedAt:{type:'string',format:'date-time'},signatureBase64:{type:'string',description:'PNG base64 de hasta 2 MB'}}
+        }}}},
+        responses:{'200':{description:'Constancia guardada con evidenceId'},'422':{description:'Firma o metadatos inválidos'}}
+      }
+    },
     '/api/web/sepa/derivar': {
       post: {
-        tags: ['3. Portal Web — Campañas, Beneficiarios y Derivación SEPA'],
-        summary: 'Derivar lote de beneficiarios seleccionados a la cola SEPA (`SENT`) o marcarlos como Enrolados (`ENROLLED`)',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['clientIds'],
-                properties: {
-                  clientIds: {
-                    type: 'array',
-                    items: { type: 'string' },
-                    example: ['rec-001', 'rec-002'],
-                  },
-                  targetStatus: {
-                    type: 'string',
-                    enum: ['SENT', 'ENROLLED'],
-                    example: 'SENT',
-                  },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '200': { description: 'Estado SEPA actualizado y sincronizado con `RecordStatusDto` para la App Móvil' },
-        },
-      },
+        security: [{session:[]}],
+        summary:'Solicitar derivaciones desde sede. El backend procesa en lotes de 50',
+        requestBody:{required:true,content:{'application/json':{schema:{
+          type:'object',required:['clientIds'],properties:{clientIds:{type:'array',minItems:1,maxItems:1000,items:{type:'string'}}}
+        }}}},
+        responses:{
+          '202':{description:'Resultado local individual. La aceptación remota se consulta en bootstrap.',content:{'application/json':{
+            schema:{type:'object',properties:{results:{type:'array',items:{type:'object',properties:{
+              clientId:{type:'string'},state:{type:'string',enum:['QUEUED','SENDING','INCOMPLETE','ACCEPTED']},
+              reasons:{type:'array',items:{type:'string'}},existing:{type:'boolean'},id:{type:'string',format:'uuid'}
+            }}}}}
+          }}},
+          '400':{description:'Solicitud inválida'},'503':{description:'Integración sin configurar'}
+        }
+      }
+    },
+    '/api/web/sepa/{id}/{action}':{
+      post:{
+        security: [{session:[]}],
+        summary:'Consultar o modificar una derivación. El backend agrega el actor autenticado',
+        parameters:[
+          {name:'id',in:'path',required:true,schema:{type:'string',format:'uuid'}},
+          {name:'action',in:'path',required:true,schema:{type:'string',enum:['refresh','contact','reopen','cancel']}}
+        ],
+        requestBody:{content:{'application/json':{schema:{
+          type:'object',description:'Para contact enviar revision y phone. Para reopen o cancel enviar revision y reason.',
+          properties:{revision:{type:'string'},phone:{type:'string'},reason:{type:'string'}}
+        }}}},
+        responses:{'200':{description:'Resumen vigente de SEPA'},'409':{description:'Revisión desactualizada o conflicto de gestión'}}
+      }
     },
     '/api/web/catalogos/usuarios': {
       post: {
+        security: [{session:[]}],
         tags: ['4. Portal Web — Catálogos de Mantenimiento'],
         summary: 'Registrar un nuevo usuario (Administrador, Coordinador o Promotor de App Móvil)',
         requestBody: {
@@ -797,6 +828,7 @@ export const openApiSpec = {
     },
     '/api/web/catalogos/usuarios/{id}': {
       patch: {
+        security: [{session:[]}],
         tags: ['4. Portal Web — Catálogos de Mantenimiento'],
         summary: 'Activar o desactivar un usuario',
         parameters: [
@@ -820,6 +852,7 @@ export const openApiSpec = {
     },
     '/api/web/catalogos/tipos-campana': {
       post: {
+        security: [{session:[]}],
         tags: ['4. Portal Web — Catálogos de Mantenimiento'],
         summary: 'Agregar un nuevo tipo de campaña',
         requestBody: {
@@ -841,6 +874,7 @@ export const openApiSpec = {
     },
     '/api/web/catalogos/tipos-campana/{id}': {
       patch: {
+        security: [{session:[]}],
         tags: ['4. Portal Web — Catálogos de Mantenimiento'],
         summary: 'Activar o desactivar un tipo de campaña',
         parameters: [
@@ -864,6 +898,7 @@ export const openApiSpec = {
     },
     '/api/web/catalogos/tamizajes': {
       post: {
+        security: [{session:[]}],
         tags: ['4. Portal Web — Catálogos de Mantenimiento'],
         summary: 'Crear una nueva línea de tamizaje (`CancerTypeDto`) con sus subdetalles (`ExamDto`)',
         requestBody: {
@@ -893,6 +928,7 @@ export const openApiSpec = {
     },
     '/api/web/catalogos/tamizajes/{id}': {
       patch: {
+        security: [{session:[]}],
         tags: ['4. Portal Web — Catálogos de Mantenimiento'],
         summary: 'Activar o desactivar una línea de tamizaje',
         parameters: [
@@ -916,6 +952,7 @@ export const openApiSpec = {
     },
     '/api/web/catalogos/cecos': {
       post: {
+        security: [{session:[]}],
         tags: ['4. Portal Web — Catálogos de Mantenimiento'],
         summary: 'Registrar un nuevo centro de costo / vínculo financiero (`CostCenterDto`)',
         requestBody: {
@@ -941,6 +978,7 @@ export const openApiSpec = {
     },
     '/api/web/catalogos/encuestas': {
       post: {
+        security: [{session:[]}],
         tags: ['4. Portal Web — Catálogos de Mantenimiento'],
         summary: 'Crear una nueva encuesta de sensibilización (`SurveyDto` + `QuestionDto`)',
         requestBody: {
