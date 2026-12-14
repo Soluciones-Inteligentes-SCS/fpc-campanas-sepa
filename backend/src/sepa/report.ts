@@ -14,16 +14,28 @@ export async function projection() {
   const db = currentDb();
   const rows = db
     ? (
-        await db.query(`SELECT client_id,estado,error,creado,coalesce(resumen,recibo) AS sepa,
-    payload->'screening' AS screening FROM campanas.derivaciones`)
+        await db.query(`SELECT client_id,examen,estado,error,creado,coalesce(resumen,recibo) AS sepa,
+    payload->'screening' AS screening FROM campanas.derivaciones ORDER BY creado`)
       ).rows
     : [];
-  const byId = new Map(rows.map((d) => [d.client_id, d]));
+  const byId = new Map<string, any[]>();
+  for (const d of rows) byId.set(d.client_id, [...(byId.get(d.client_id) ?? []), d]);
   return store.records.map((r) => {
-    const d = byId.get(r.clientId);
+    const all = byId.get(r.clientId) ?? [];
+    // La fila principal prioriza la derivación enrolada; el detalle completo va en `referrals`.
+    const d = all.find((x) => x.sepa?.status === 'ENROLLED') ?? all[0];
     const remote = d?.sepa;
     const problems = missing(r);
+    const referrals = all.map((x) => ({
+      examen: x.examen,
+      screening: x.screening,
+      delivery: x.estado,
+      sepa: x.sepa,
+      deliveryError: x.error,
+      requestedAt: x.creado,
+    }));
     return {
+      referrals,
       ...r,
       consentStatus: r.consentStatus === 'SIGNED' && !r.evidenceId ? 'PENDING' : r.consentStatus,
       signatureBase64: null,
@@ -43,7 +55,8 @@ export async function projection() {
 
 type Rows = Awaited<ReturnType<typeof projection>>;
 export function funnel(rows: Rows) {
-  const received = rows.filter((r) => r.delivery === 'ACCEPTED');
+  // Cada derivación cuenta por separado; la conversión se cuenta una vez por prospecto.
+  const received = rows.flatMap((r) => r.referrals.filter((x) => x.delivery === 'ACCEPTED'));
   const conversions = received.filter((r) => r.sepa?.status === 'ENROLLED');
   function meanHours(field: 'firstContactAt' | 'enrolledAt') {
     const intervals = received
@@ -92,7 +105,7 @@ export async function report() {
       last: sync?.ultima,
       error: sync?.error,
       stale: !sync?.ultima || !!sync.error || Date.now() - Date.parse(sync.ultima) > 86400000,
-      unavailable: records.some((r) => r.deliveryError?.retryable),
+      unavailable: records.some((r) => r.referrals.some((x) => x.deliveryError?.retryable)),
     },
   };
 }

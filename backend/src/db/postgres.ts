@@ -25,14 +25,15 @@ export async function transaction<T>(run: (db: PoolClient) => Promise<T>) {
 }
 
 export async function persistRecord(db: PoolClient, record: Record) {
-  const linked = (
+  const linkedRows = (
     await db.query(
       `SELECT estado,error,participante,evidencia FROM campanas.derivaciones
     WHERE client_id=$1 FOR UPDATE`,
       [record.clientId],
     )
-  ).rows[0];
-  if (linked && !(linked.estado === 'FAILED' && linked.error?.code === 'VALIDATION_ERROR')) {
+  ).rows;
+  for (const linked of linkedRows) {
+    if (linked.estado === 'FAILED' && linked.error?.code === 'VALIDATION_ERROR') continue;
     // No permitir que una edición reasigne un envío ya confirmado o pendiente.
     if (linked.estado !== 'ACCEPTED' || record.evidenceId !== linked.evidencia) {
       throw Object.assign(Error('Derivación bloqueada'), { code: 'REFERRAL_LOCKED' });

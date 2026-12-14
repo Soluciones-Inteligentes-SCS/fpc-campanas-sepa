@@ -1,4 +1,4 @@
-import { manage } from '../sepa/sync';
+import { manage, syncNow } from '../sepa/sync';
 import { derivarSepa } from '../sepa/referrals';
 import { scoped } from '../repositories/store.repository';
 import { Router } from 'express';
@@ -62,8 +62,10 @@ webRouter.put('/campanas/:id', requireWebAuth(), scoped(updateCampana));
 webRouter.put('/beneficiarios/:clientId', requireWebAuth(['Administrador','Coordinador']), scoped(updateBeneficiario));
 webRouter.post('/beneficiarios/import', requireWebAuth(['Administrador','Coordinador']), scoped(importBeneficiarios));
 webRouter.post('/beneficiarios/:clientId/consent', requireWebAuth(['Administrador','Coordinador']), scoped(uploadConsent));
-webRouter.post('/sepa/derivar', requireWebAuth(['Administrador','Coordinador']), scoped(derivarSepa));
-webRouter.post('/sepa/:id/:action', requireWebAuth(['Administrador','Coordinador']), scoped(manage));
+// Prospectos y derivaciones no contienen datos sensibles: acceso para todos los roles.
+webRouter.post('/sepa/derivar', requireWebAuth(), scoped(derivarSepa));
+webRouter.post('/sepa/sync', requireWebAuth(), scoped(syncNow));
+webRouter.post('/sepa/:id/:action', requireWebAuth(), scoped(manage));
 
 // 3. Catálogos de Mantenimiento
 webRouter.post('/catalogos/usuarios', requireWebAuth(['Administrador', 'Coordinador']), scoped(createUsuario));

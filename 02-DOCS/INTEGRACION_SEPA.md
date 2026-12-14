@@ -68,6 +68,19 @@ El contrato vigente es `campanas.openapi.yaml` v1.0.0, fijado en fpc-backend y a
 | Permisos | Acceso por sede y responsabilidades por perfil. | Pendiente. |
 | Producción | `CAMPAIGNS_API_TOKEN` en SEPA (aleatorio, 32 o más caracteres, distinto del JWT). `SEPA_BASE_URL` solo en el backend de Campañas. | La integración responde 401 en prod hasta acordar el token. Rotación y responsables de incidentes pendientes. |
 
+## Decisiones de Campañas (14 dic 2026)
+
+| Tema | Decisión | Implementación |
+|---|---|---|
+| Sincronización | Cada 5 minutos y bajo demanda. | Temporizador existente y botón «Sincronizar ahora» (`POST /api/web/sepa/sync`). Ambos comparten una sola ejecución. |
+| Permisos | Prospectos y derivaciones no contienen datos sensibles: acceso para todos los roles. | Derivar, sincronizar y gestionar casos ya no exigen Administrador o Coordinador. Editar fichas, importar y firmar siguen restringidos. |
+| Identidad | El documento es obligatorio en Campañas. Sin documento solo entra a SEPA cuando ellos buscan al prospecto o este los llama. | Sin cambios. |
+| Menores | El tutor es el acompañante. Es obligatorio para menores de 18 años (o ficha infantil) y su celular viaja en `phone`. | `missing()` exige acompañante y celular del acompañante. El contrato v1.0.0 no tiene campo para el nombre del acompañante; no se envía. La app móvil se ajustará a esta definición. |
+| Tamizajes | Una derivación por cada hallazgo positivo o sospechoso, cada una con su `externalReferralId`. | Migración `002.sql` (clave única por ficha y examen). El embudo cuenta derivaciones y una conversión por prospecto. |
+| Consentimiento | Sin cambios por ahora: no se implementan revocación ni vigencia. | Sin cambios. |
+| Conciliación | Proyecto nuevo: no hay datos históricos que conciliar. | Sin cambios. |
+| Token | SEPA activará `CAMPAIGNS_API_TOKEN`. | Pendiente de SEPA. |
+
 ## Estado del despliegue en SEPA (fpc-backend y fpc-front)
 
 Los cambios del lado SEPA están fusionados y en producción: fpc-backend #17 y #18, y fpc-front #19 (14 dic 2026).

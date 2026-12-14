@@ -7,7 +7,8 @@ import type { StoreState } from '../seed-data';
 async function migrate() {
   await transaction(async (db) => {
     await db.query('SELECT pg_advisory_xact_lock(81237435)');
-    await db.query(readFileSync(join(__dirname, '001.sql'), 'utf8'));
+    for (const file of ['001.sql', '002.sql'])
+      await db.query(readFileSync(join(__dirname, file), 'utf8'));
     if ((await db.query('SELECT 1 FROM campanas.portal')).rowCount) return;
     if (process.env.NODE_ENV === 'production' && !process.env.FPC_IMPORT_FILE)
       throw Error('Indique FPC_IMPORT_FILE con una copia verificada de producción');
