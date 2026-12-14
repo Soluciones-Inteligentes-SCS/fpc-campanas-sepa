@@ -22,7 +22,20 @@ export function configured() {
     (url.protocol === 'https:' ||
       (process.env.NODE_ENV !== 'production' &&
         url.protocol === 'http:' &&
-        ['localhost', '127.0.0.1'].includes(url.hostname)))
+        ['localhost', '127.0.0.1'].includes(url.hostname)) ||
+      internal(url))
+  );
+}
+
+/**
+ * HTTP solo hacia otro servicio de la misma red privada de Docker (nombre sin puntos), y solo si
+ * se activa con SEPA_INTERNAL_NETWORK=yes. El tráfico no sale del servidor.
+ */
+export function internal(url: URL) {
+  return (
+    process.env.SEPA_INTERNAL_NETWORK === 'yes' &&
+    url.protocol === 'http:' &&
+    /^[a-z0-9][a-z0-9-]*$/i.test(url.hostname)
   );
 }
 
