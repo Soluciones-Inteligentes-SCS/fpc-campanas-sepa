@@ -1,3 +1,4 @@
+import { scoped } from '../repositories/store.repository';
 import { Router } from 'express';
 import {
   createCampana,
@@ -37,36 +38,36 @@ import { requireWebAuth } from '../services/security.service';
 export const webRouter = Router();
 
 // 0. Autenticación Institucional Hardened (scrypt + 2FA OTP + JWT HS256 + Rate Limit)
-webRouter.post('/auth/login', webLoginStep1);
-webRouter.post('/auth/verify-otp', webVerifyOtpStep2);
-webRouter.get('/auth/me', webGetSession);
-webRouter.post('/auth/logout', webLogout);
-webRouter.post('/auth/change-password', requireWebAuth(), webChangePassword);
+webRouter.post('/auth/login', scoped(webLoginStep1));
+webRouter.post('/auth/verify-otp', scoped(webVerifyOtpStep2));
+webRouter.get('/auth/me', scoped(webGetSession));
+webRouter.post('/auth/logout', scoped(webLogout));
+webRouter.post('/auth/change-password', requireWebAuth(), scoped(webChangePassword));
 
 // 0.1 Activación de cuenta por enlace de invitación y Recuperación de contraseña con validación por correo
-webRouter.get('/auth/setup-info', webGetSetupInfo);
-webRouter.post('/auth/setup-password', webCompleteSetupPassword);
-webRouter.post('/auth/forgot-password', webForgotPasswordRequest);
-webRouter.post('/auth/reset-password', webResetPasswordConfirm);
+webRouter.get('/auth/setup-info', scoped(webGetSetupInfo));
+webRouter.post('/auth/setup-password', scoped(webCompleteSetupPassword));
+webRouter.post('/auth/forgot-password', scoped(webForgotPasswordRequest));
+webRouter.post('/auth/reset-password', scoped(webResetPasswordConfirm));
 
 // 1. Bootstrap, Territorio y Campañas (Protegidos por JWT Institucional)
-webRouter.get('/bootstrap', requireWebAuth(), getWebBootstrap);
-webRouter.get('/establecimientos', requireWebAuth(), getEstablecimientos);
-webRouter.post('/campanas', requireWebAuth(), createCampana);
-webRouter.put('/campanas/:id', requireWebAuth(), updateCampana);
+webRouter.get('/bootstrap', requireWebAuth(), scoped(getWebBootstrap));
+webRouter.get('/establecimientos', requireWebAuth(), scoped(getEstablecimientos));
+webRouter.post('/campanas', requireWebAuth(), scoped(createCampana));
+webRouter.put('/campanas/:id', requireWebAuth(), scoped(updateCampana));
 
 // 2. Padrón de Beneficiarios y Derivación al Programa SEPA
-webRouter.put('/beneficiarios/:clientId', requireWebAuth(), updateBeneficiario);
-webRouter.post('/beneficiarios/import', requireWebAuth(), importBeneficiarios);
-webRouter.post('/sepa/derivar', requireWebAuth(), derivarSepa);
+webRouter.put('/beneficiarios/:clientId', requireWebAuth(), scoped(updateBeneficiario));
+webRouter.post('/beneficiarios/import', requireWebAuth(), scoped(importBeneficiarios));
+webRouter.post('/sepa/derivar', requireWebAuth(), scoped(derivarSepa));
 
 // 3. Catálogos de Mantenimiento
-webRouter.post('/catalogos/usuarios', requireWebAuth(['Administrador', 'Coordinador']), createUsuario);
-webRouter.post('/catalogos/usuarios/:id/invite', requireWebAuth(['Administrador', 'Coordinador']), regenerateUsuarioInvite);
-webRouter.patch('/catalogos/usuarios/:id', requireWebAuth(['Administrador', 'Coordinador']), toggleUsuario);
-webRouter.post('/catalogos/tipos-campana', requireWebAuth(), createTipoCampana);
-webRouter.patch('/catalogos/tipos-campana/:id', requireWebAuth(), toggleTipoCampana);
-webRouter.post('/catalogos/tamizajes', requireWebAuth(), createTamizaje);
-webRouter.patch('/catalogos/tamizajes/:id', requireWebAuth(), toggleTamizaje);
-webRouter.post('/catalogos/cecos', requireWebAuth(), createCeco);
-webRouter.post('/catalogos/encuestas', requireWebAuth(), createEncuesta);
+webRouter.post('/catalogos/usuarios', requireWebAuth(['Administrador', 'Coordinador']), scoped(createUsuario));
+webRouter.post('/catalogos/usuarios/:id/invite', requireWebAuth(['Administrador', 'Coordinador']), scoped(regenerateUsuarioInvite));
+webRouter.patch('/catalogos/usuarios/:id', requireWebAuth(['Administrador', 'Coordinador']), scoped(toggleUsuario));
+webRouter.post('/catalogos/tipos-campana', requireWebAuth(), scoped(createTipoCampana));
+webRouter.patch('/catalogos/tipos-campana/:id', requireWebAuth(), scoped(toggleTipoCampana));
+webRouter.post('/catalogos/tamizajes', requireWebAuth(), scoped(createTamizaje));
+webRouter.patch('/catalogos/tamizajes/:id', requireWebAuth(), scoped(toggleTamizaje));
+webRouter.post('/catalogos/cecos', requireWebAuth(), scoped(createCeco));
+webRouter.post('/catalogos/encuestas', requireWebAuth(), scoped(createEncuesta));
