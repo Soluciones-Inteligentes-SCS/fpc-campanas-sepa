@@ -153,5 +153,5 @@ export function saveStore(): void {
 
 export const otpChallenges = new Map<
   string,
-  { email: string; otp: string; expiresAt: number; userId: string }
+  { email: string; otp: string; attempts:number; expiresAt: number; userId: string }
 >();

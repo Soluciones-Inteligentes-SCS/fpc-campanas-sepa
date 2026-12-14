@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { NextFunction, Request, Response } from 'express';
 
 // Clave criptográfica del servidor para firma HMAC-SHA256 de tokens JWT
-if (process.env.NODE_ENV === 'production' && !process.env.FPC_JWT_SECRET) {
+if ((process.env.NODE_ENV === 'production' || process.env.DATABASE_URL) && !process.env.FPC_JWT_SECRET) {
   throw new Error('FPC_JWT_SECRET es obligatorio en producción');
 }
 const JWT_SECRET =
@@ -12,7 +12,7 @@ const JWT_SECRET =
 /** Código OTP fijo para entornos demo (DEMO_OTP_CODE). Vacío = OTP aleatorio. */
 export function getDemoOtpCode(): string | null {
   const code = (process.env.DEMO_OTP_CODE || '').trim();
-  return code || null;
+  return process.env.DATABASE_URL ? null : code || null;
 }
 
 /** OTP de 6 dígitos: el fijo de demo si está configurado; si no, aleatorio criptográfico. */
@@ -25,6 +25,7 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutos de bloqueo tras 5 intentos fallidos
 
 export interface AuthenticatedUserPayload {
+  mobile?: boolean;
   sub: string;
   username: string;
   email: string;
@@ -202,11 +203,12 @@ export function signJwtToken(user: {
   email: string;
   nombre: string;
   rol: 'Administrador' | 'Coordinador' | 'Promotor';
-}): { token: string; expiresAt: number; payload: AuthenticatedUserPayload } {
+}, mobile = false): { token: string; expiresAt: number; payload: AuthenticatedUserPayload } {
   const nowSec = Math.floor(Date.now() / 1000);
   const expSec = nowSec + TOKEN_TTL_SECONDS;
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload: AuthenticatedUserPayload = {
+    mobile,
     sub: user.id,
     username: user.username,
     email: user.email,
@@ -312,12 +314,12 @@ export function securityHeadersMiddleware(_req: Request, res: Response, next: Ne
  * Middleware para proteger endpoints de gestión web y verificar roles (RBAC)
  */
 export function requireWebAuth(
-  allowedRoles?: ('Administrador' | 'Coordinador' | 'Promotor')[]
+  allowedRoles?: ('Administrador' | 'Coordinador' | 'Promotor')[], mobile = false
 ) {
   return (req: Request, res: Response, next: NextFunction) => {
     const token = extractTokenFromRequest(req);
     const user = verifyJwtToken(token);
-    if (!user) {
+    if (!user || Boolean(user.mobile) !== mobile) {
       return res.status(401).json({
         error: 'UNAUTHORIZED',
         message: 'Sesión expirada o no autenticada. Inicie sesión nuevamente.',

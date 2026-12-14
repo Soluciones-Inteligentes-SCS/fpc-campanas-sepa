@@ -3,51 +3,27 @@ import crypto from 'crypto';
 import { LoginResponseDto, VerifyOtpResponseDto } from '../../../shared/mobile-dtos';
 import { otpChallenges, store } from '../repositories/store.repository';
 import { maskEmail } from '../services/campana.service';
-import { getDemoOtpCode } from '../services/security.service';
+import { pool } from '../db/postgres';
+import { sendOtpEmail } from '../services/email.service';
+import { verifyPassword, signJwtToken, issueOtpCode, revokeJwtToken, extractTokenFromRequest, getDemoOtpCode } from '../services/security.service';
 
-const MOBILE_OTP = () => getDemoOtpCode() ?? '482910';
-
-export function mobileLogin(req: Request, res: Response) {
-  const { email, password } = req.body as { email?: string; password?: string };
-  if (!email || !password) {
-    return res.status(401).json({ error: 'INVALID_CREDENTIALS' });
+async function challenge(user: typeof store.usuarios[number], res: Response) {
+  const challengeId=crypto.randomUUID();
+  const otp = pool ? issueOtpCode() : getDemoOtpCode() ?? '482910';
+  if(pool && !(await sendOtpEmail({to:user.email,nombre:user.nombre,otpCode:otp,purpose:'LOGIN_2FA'})).sent) {
+    return res.status(503).json({error:'SMTP_UNAVAILABLE'});
   }
+  otpChallenges.set(challengeId,{email:user.email,otp,expiresAt:Date.now()+300000,userId:user.id,attempts:0});
+  const result: LoginResponseDto={challengeId,maskedEmail:maskEmail(user.email),expiresInSec:300,resendAfterSec:30};
+  return res.json(result);
+}
 
-  const user =
-    store.usuarios.find(
-      (u) =>
-        u.activo &&
-        (u.email.toLowerCase() === email.toLowerCase() ||
-          u.username.toLowerCase() === email.toLowerCase())
-    ) || {
-      id: 'u-003',
-      nombre: email.split('@')[0].replace(/[._]/g, ' '),
-      username: email.split('@')[0],
-      email: email.includes('@') ? email : `${email}@fpc.pe`,
-      rol: 'Promotor' as const,
-      activo: true,
-    };
-
-  if (password !== 'sepa2026' && password !== '123456') {
-    return res.status(401).json({ error: 'INVALID_CREDENTIALS' });
-  }
-
-  const challengeId = crypto.randomUUID();
-  otpChallenges.set(challengeId, {
-    email: user.email,
-    otp: MOBILE_OTP(),
-    expiresAt: Date.now() + 300 * 1000,
-    userId: user.id,
-  });
-
-  const response: LoginResponseDto = {
-    challengeId,
-    maskedEmail: maskEmail(user.email),
-    expiresInSec: 300,
-    resendAfterSec: 30,
-  };
-
-  return res.json(response);
+export async function mobileLogin(req: Request,res: Response) {
+  const {email,password}=req.body;
+  const user=store.usuarios.find(u=>u.activo && [u.email,u.username].some(x=>x.toLowerCase()===String(email).toLowerCase()));
+  if(!user || typeof password!=='string' || !(pool ? verifyPassword(password,user.passwordHash) :
+      ['sepa2026','123456'].includes(password))) return res.status(401).json({error:'INVALID_CREDENTIALS'});
+  return challenge(user,res);
 }
 
 export function mobileVerifyOtp(req: Request, res: Response) {
@@ -62,14 +38,16 @@ export function mobileVerifyOtp(req: Request, res: Response) {
     return res.status(400).json({ error: 'OTP_EXPIRED' });
   }
   if (otp !== challenge.otp) {
+    if (++challenge.attempts >= 5) otpChallenges.delete(challengeId!);
     return res.status(400).json({ error: 'OTP_INVALID' });
   }
 
-  const user = store.usuarios.find((u) => u.id === challenge.userId) || store.usuarios[2];
+  const user = store.usuarios.find((u) => u.id === challenge.userId);
+  if (!user?.activo) return res.status(403).json({error:"ACCOUNT_DISABLED"});
   otpChallenges.delete(challengeId!);
 
   const response: VerifyOtpResponseDto = {
-    accessToken: `fpc-access-${crypto.randomUUID()}`,
+    accessToken: pool ? signJwtToken({...user,rol:'Promotor'},true).token : `fpc-access-${crypto.randomUUID()}`,
     refreshToken: `fpc-refresh-${crypto.randomUUID()}`,
     user: {
       id: user.id,
@@ -84,25 +62,13 @@ export function mobileVerifyOtp(req: Request, res: Response) {
 export function mobileResendOtp(req: Request, res: Response) {
   const { challengeId } = req.body as { challengeId?: string };
   const existing = challengeId ? otpChallenges.get(challengeId) : undefined;
-  const email = existing?.email || 'efarfan@fpc.pe';
-  const newChallengeId = crypto.randomUUID();
-
-  otpChallenges.set(newChallengeId, {
-    email,
-    otp: MOBILE_OTP(),
-    expiresAt: Date.now() + 300 * 1000,
-    userId: existing?.userId || 'u-003',
-  });
-
-  const response: LoginResponseDto = {
-    challengeId: newChallengeId,
-    maskedEmail: maskEmail(email),
-    expiresInSec: 300,
-    resendAfterSec: 30,
-  };
-  return res.json(response);
+  const user=store.usuarios.find(u=>u.activo && u.id===existing?.userId);
+  if(!existing || !user || existing.expiresAt<Date.now()) return res.status(400).json({error:'OTP_EXPIRED'});
+  otpChallenges.delete(challengeId!);
+  return challenge(user,res);
 }
 
-export function mobileLogout(_req: Request, res: Response) {
+export function mobileLogout(req: Request, res: Response) {
+  revokeJwtToken(extractTokenFromRequest(req));
   return res.status(204).send();
 }

@@ -13,7 +13,7 @@ interface BeneficiariosViewProps {
   setFiltroEstadoBen: (s: string) => void;
   selectedSepaIds: string[];
   setSelectedSepaIds: (ids: string[]) => void;
-  handleDerivarSepa: (status: 'SENT' | 'ENROLLED') => void;
+  handleDerivarSepa: () => void;
   onOpenImportModal: () => void;
   exportBeneficiariosExcel: () => void;
   setEditingRecord: (rec: any) => void;
@@ -48,15 +48,9 @@ export function BeneficiariosView({
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             className="btn btn-primary"
-            onClick={() => handleDerivarSepa('SENT')}
+            onClick={() => handleDerivarSepa()}
           >
             Enviar seleccionados a SEPA ({selectedSepaIds.length})
-          </button>
-          <button
-            className="btn btn-teal"
-            onClick={() => handleDerivarSepa('ENROLLED')}
-          >
-            Marcar Enrolado SEPA
           </button>
           <button className="btn" onClick={onOpenImportModal}>
             Importar lista

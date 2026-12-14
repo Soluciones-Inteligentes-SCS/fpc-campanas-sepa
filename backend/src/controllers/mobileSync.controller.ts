@@ -1,3 +1,4 @@
+import { attach, eligible, invalidate, sameConsent } from '../services/evidence';
 import { Request, Response } from 'express';
 import {
   CampaignDto,
@@ -88,16 +89,14 @@ export function mobilePutRecord(req: Request, res: Response) {
     }
   }
 
-  const eligibleForSepa =
-    dto.appliesSepa ||
-    dto.screeningResult === 'SUSPECTED' ||
-    dto.screeningResult === 'POSITIVE';
-
-  const sepaStatus = existing?.sepaStatus
-    ? existing.sepaStatus
-    : eligibleForSepa
-    ? 'PENDING_SEND'
-    : 'NOT_ELIGIBLE';
+  if ((dto.clientId && dto.clientId !== clientId) || !dto.dni || !dto.fullName ||
+      !store.campanas.some(c=>c.id===dto.campaignId) ||
+      (existing && (existing.dni!==dto.dni || existing.campaignId!==dto.campaignId))) {
+    return res.status(400).json({error:'INVALID_RECORD'});
+  }
+  const eligibleForSepa = eligible(dto.screeningResult);
+  const sepaStatus = existing && ['SENT','ENROLLED','REJECTED'].includes(existing.sepaStatus)
+    ? existing.sepaStatus : eligibleForSepa ? 'PENDING_SEND' : 'NOT_ELIGIBLE';
 
   const unified: UnifiedBeneficiaryRecord = {
     clientId: dto.clientId || clientId,
@@ -125,13 +124,13 @@ export function mobilePutRecord(req: Request, res: Response) {
     examResults,
     observationText: dto.observationText ?? null,
     surveyAnswers: dto.surveyAnswers || {},
-    consentStatus: dto.consentStatus || 'SIGNED',
-    consentTemplateId: dto.consentTemplateId ?? 'CONSENT-ADULT',
-    consentTemplateVersion: dto.consentTemplateVersion ?? '2026.1',
-    consentSignerName: dto.consentSignerName ?? dto.fullName,
-    consentSignerRole: dto.consentSignerRole ?? (dto.form === 'CHILD' ? 'GUARDIAN' : 'SELF'),
-    consentDecidedAt: dto.consentDecidedAt ?? new Date().toISOString(),
-    signatureBase64: existing?.signatureBase64 ?? null,
+    consentStatus: dto.consentStatus === 'REFUSED' ? 'REFUSED' : 'PENDING',
+    consentTemplateId: dto.consentTemplateId ?? null,
+    consentTemplateVersion: dto.consentTemplateVersion ?? null,
+    consentSignerName: dto.consentSignerName ?? null,
+    consentSignerRole: dto.consentSignerRole ?? null,
+    consentDecidedAt: dto.consentDecidedAt ?? null,
+    signatureBase64: null,
     audioBase64: existing?.audioBase64 ?? null,
     audioDurationMs: existing?.audioDurationMs ?? null,
     transcription: existing?.transcription ?? null,
@@ -141,6 +140,11 @@ export function mobilePutRecord(req: Request, res: Response) {
     updatedAt: dto.updatedAt || new Date().toISOString(),
   };
 
+  if (existing?.evidenceId && sameConsent(existing, unified) && dto.consentStatus === 'SIGNED') {
+    unified.evidenceId = existing.evidenceId;
+    unified.signatureBase64 = existing.signatureBase64;
+    unified.consentStatus = 'SIGNED';
+  } else invalidate(unified);
   const idx = store.records.findIndex((r) => r.clientId === unified.clientId);
   if (idx >= 0) {
     store.records[idx] = unified;
@@ -158,13 +162,9 @@ export function mobilePutSignature(req: Request, res: Response) {
     return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
   }
 
-  if (Buffer.isBuffer(req.body)) {
-    record.signatureBase64 = `data:image/png;base64,${req.body.toString('base64')}`;
-  } else if (typeof req.body?.signatureBase64 === 'string') {
-    record.signatureBase64 = req.body.signatureBase64;
+  if (!attach(record, Buffer.isBuffer(req.body) ? req.body : req.body?.signatureBase64, store.consentTemplates)) {
+    return res.status(422).json({error:'INVALID_CONSENT'});
   }
-  record.consentStatus = 'SIGNED';
-  record.updatedAt = new Date().toISOString();
   saveStore();
   return res.json({ status: 'UPLOADED', clientId });
 }
@@ -200,10 +200,9 @@ export function mobileSepaReferral(req: Request, res: Response) {
   if (!record) {
     return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
   }
-  record.sepaStatus = 'SENT';
-  record.appliesSepa = true;
-  record.followUp = true;
-  record.updatedAt = new Date().toISOString();
-  saveStore();
-  return res.json({ status: 'SENT', clientId, sepaStatus: record.sepaStatus });
+  if (!eligible(record.screeningResult) || !record.evidenceId) {
+    return res.status(422).json({error:'NOT_READY'});
+  }
+  // El promotor solicita revisión. La sede confirma el envío.
+  return res.status(202).json({status:'PENDING_REVIEW', clientId, sepaStatus:record.sepaStatus});
 }

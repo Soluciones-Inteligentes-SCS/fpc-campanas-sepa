@@ -1,3 +1,4 @@
+import { attach, invalidate } from '../services/evidence';
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import { UnifiedBeneficiaryRecord } from '../seed-data';
@@ -24,7 +25,7 @@ export function updateBeneficiario(req: Request, res: Response) {
   }
 
   const eligible = computedGlobal === 'POSITIVE' || computedGlobal === 'SUSPECTED';
-  let sepaStatus = body.sepaStatus ?? current.sepaStatus;
+  let sepaStatus = current.sepaStatus;
   if (eligible && sepaStatus === 'NOT_ELIGIBLE') {
     sepaStatus = 'PENDING_SEND';
   } else if (!eligible && sepaStatus === 'PENDING_SEND') {
@@ -33,7 +34,13 @@ export function updateBeneficiario(req: Request, res: Response) {
 
   const updated: UnifiedBeneficiaryRecord = {
     ...current,
-    ...body,
+    phone: typeof body.phone === 'string' ? body.phone.trim() : current.phone,
+    fullName: typeof body.fullName === 'string' ? body.fullName.trim() : current.fullName,
+    dni: typeof body.dni === 'string' ? body.dni.trim() : current.dni,
+    documentType: body.documentType ?? current.documentType,
+    medicalIndication: body.medicalIndication ?? current.medicalIndication,
+    observationText: body.observationText ?? current.observationText,
+    followUp: body.followUp ?? current.followUp,
     examResults,
     examsTaken: Object.keys(examResults).length > 0 ? Object.keys(examResults) : current.examsTaken,
     screeningResult: computedGlobal,
@@ -42,6 +49,13 @@ export function updateBeneficiario(req: Request, res: Response) {
     updatedAt: new Date().toISOString(),
   };
 
+  if (!['DNI','CE','CPP'].includes(updated.documentType ?? 'DNI')) return res.status(400).json({error:'DOCUMENT_TYPE'});
+  if (current.dni!==updated.dni || current.fullName!==updated.fullName ||
+      (current.documentType ?? 'DNI')!==(updated.documentType ?? 'DNI')) invalidate(updated);
+  if (body.consentStatus === 'REFUSED') {
+    updated.consentStatus='REFUSED';
+    invalidate(updated);
+  }
   store.records[idx] = updated;
   saveStore();
   return res.json(updated);
@@ -110,12 +124,12 @@ export function importBeneficiarios(req: Request, res: Response) {
       examResults,
       observationText: 'Importado desde plantilla Excel',
       surveyAnswers: {},
-      consentStatus: row.consentimiento === 'No' ? 'REFUSED' : 'SIGNED',
+      consentStatus: row.consentimiento === 'No' ? 'REFUSED' : 'PENDING',
       consentTemplateId: 'CONSENT-ADULT',
       consentTemplateVersion: '2026.1',
       consentSignerName: String(row.nombres).trim(),
       consentSignerRole: 'SELF',
-      consentDecidedAt: new Date().toISOString(),
+      consentDecidedAt: null,
       signatureBase64: null,
       audioBase64: null,
       audioDurationMs: null,
@@ -130,11 +144,8 @@ export function importBeneficiarios(req: Request, res: Response) {
       (r) => r.campaignId === campaignId && r.dni === rec.dni
     );
     if (existingIdx >= 0) {
-      store.records[existingIdx] = {
-        ...store.records[existingIdx],
-        ...rec,
-        clientId: store.records[existingIdx].clientId,
-      };
+      // Una segunda importación nunca sustituye la evidencia ni el historial de una ficha.
+      continue;
     } else {
       store.records.push(rec);
     }
@@ -145,24 +156,24 @@ export function importBeneficiarios(req: Request, res: Response) {
   return res.json({ importedCount: created.length, records: created });
 }
 
-export function derivarSepa(req: Request, res: Response) {
-  const { clientIds, targetStatus } = req.body as {
-    clientIds: string[];
-    targetStatus?: 'SENT' | 'ENROLLED';
-  };
-  if (!Array.isArray(clientIds)) {
-    return res.status(400).json({ error: 'CLIENT_IDS_REQUIRED' });
-  }
-  const statusToApply = targetStatus || 'SENT';
-  let updatedCount = 0;
-
-  for (const r of store.records) {
-    if (clientIds.includes(r.clientId)) {
-      r.sepaStatus = statusToApply;
-      r.updatedAt = new Date().toISOString();
-      updatedCount++;
-    }
-  }
+export function uploadConsent(req: Request, res: Response) {
+  const index = store.records.findIndex(r=>r.clientId===req.params.clientId);
+  if (index<0) return res.status(404).json({error:'RECORD_NOT_FOUND'});
+  const r = {...store.records[index]};
+  const { templateId, version, signer, signedAt, signatureBase64 } = req.body;
+  if (typeof signer!=='string' || typeof signedAt!=='string') return res.status(400).json({error:'INVALID_CONSENT'});
+  r.consentTemplateId=templateId;
+  r.consentTemplateVersion=version;
+  r.consentSignerRole=r.form==='CHILD'?'GUARDIAN':'SELF';
+  r.consentSignerName=signer.trim();
+  r.consentDecidedAt=signedAt;
+  delete r.evidenceId;
+  if (!attach(r,signatureBase64,store.consentTemplates)) return res.status(422).json({error:'INVALID_CONSENT'});
+  store.records[index]=r;
   saveStore();
-  return res.json({ updatedCount, status: statusToApply });
+  return res.json({evidenceId:r.evidenceId});
+}
+
+export function derivarSepa(_req: Request, res: Response) {
+  return res.status(503).json({error:'SEPA_NOT_CONFIGURED'});
 }
