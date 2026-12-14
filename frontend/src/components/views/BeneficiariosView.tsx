@@ -1,8 +1,13 @@
+import { SyncNote, Referral } from './Sepa';
+import { label } from '../../utils/sepa';
 import React from 'react';
 import { getInsuranceLabel, getRecordFormLabel } from '../../utils/campana.utils';
 
 interface BeneficiariosViewProps {
   store: any;
+  sync: any;
+  manage: boolean;
+  refresh: () => Promise<void>;
   filteredBeneficiarios: any[];
   examNameById: Record<string, { cancerName: string; examName: string }>;
   filtroCampanaBen: string;
@@ -21,6 +26,9 @@ interface BeneficiariosViewProps {
 
 export function BeneficiariosView({
   store,
+  sync,
+  manage,
+  refresh,
   filteredBeneficiarios,
   examNameById,
   filtroCampanaBen,
@@ -36,21 +44,25 @@ export function BeneficiariosView({
   exportBeneficiariosExcel,
   setEditingRecord,
 }: BeneficiariosViewProps) {
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const selected = store.records.filter((r: any) => selectedSepaIds.includes(r.clientId));
   return (
     <div>
       <div className="page-header">
         <div>
           <h2 className="page-title">Beneficiarios registrados</h2>
           <p className="page-sub">
-            Consulte los pacientes por campaña o visualice todo el padrón para filtrar y derivar casos sospechosos o positivos al Programa SEPA.
+            Consulte los pacientes por campaña o visualice todo el padrón para filtrar y derivar casos
+            sospechosos o positivos al Programa SEPA.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             className="btn btn-primary"
-            onClick={() => handleDerivarSepa()}
+            disabled={!selected.length || !manage || !sync?.configured}
+            onClick={() => dialog.current?.showModal()}
           >
-            Enviar seleccionados a SEPA ({selectedSepaIds.length})
+            {filtroEstadoBen === 'FAILED' ? 'Reintentar' : 'Derivar a SEPA'} ({selectedSepaIds.length})
           </button>
           <button className="btn" onClick={onOpenImportModal}>
             Importar lista
@@ -61,6 +73,55 @@ export function BeneficiariosView({
         </div>
       </div>
 
+      <SyncNote sync={sync} />
+      <dialog className="sepa-confirm" ref={dialog}>
+        <h3>Confirmar derivación a SEPA</h3>
+        <p>
+          Se compartirán datos personales de {selected.length} registros de{' '}
+          {new Set(selected.map((r: any) => r.campaignId)).size} campañas, junto con la constancia de
+          consentimiento y el responsable del envío.
+        </p>
+        <ul>
+          {selected.map((r: any) => (
+            <li key={r.clientId}>
+              {r.fullName} · {r.documentType || 'DNI'} {r.dni} · {r.phone} ·{' '}
+              {store.campanas.find((c: any) => c.id === r.campaignId)?.nombre} ·{' '}
+              {label(r.screeningResult)}
+            </li>
+          ))}
+        </ul>
+        <div className="toolbar">
+          <button className="btn" onClick={() => dialog.current?.close()}>
+            Cancelar
+          </button>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              dialog.current?.close();
+              handleDerivarSepa();
+            }}
+          >
+            Confirmar envío
+          </button>
+        </div>
+      </dialog>
+      <div className="toolbar" aria-label="Derivación SEPA">
+        {Object.entries({ READY: 'Por derivar', FAILED: 'No se pudo derivar', ACCEPTED: 'En SEPA' }).map(
+          ([key, text]) => (
+            <button
+              key={key}
+              className={'btn ' + (key === filtroEstadoBen ? 'btn-primary' : '')}
+              aria-pressed={key === filtroEstadoBen}
+              onClick={() => setFiltroEstadoBen(key === filtroEstadoBen ? 'Todos los estados' : key)}
+            >
+              {text}
+            </button>
+          ),
+        )}
+        <button className="btn" onClick={refresh}>
+          Actualizar padrón
+        </button>
+      </div>
       <div className="toolbar">
         <select
           className="select"
@@ -92,7 +153,10 @@ export function BeneficiariosView({
           <option value="Todos los estados">Todos los estados</option>
           <option value="Sospechoso o positivo">Sospechoso o positivo</option>
           <option value="Requieren contacto">Requieren contacto</option>
-          <option value="Por enviar a SEPA">Por enviar a SEPA</option>
+          <option value="READY">Por derivar</option>
+          <option value="FAILED">No se pudo derivar</option>
+          <option value="QUEUE">En cola o enviando</option>
+          <option value="ACCEPTED">En SEPA</option>
           <option value="Enviado a SEPA">Enviado a SEPA</option>
           <option value="Enrolados SEPA">Enrolados SEPA</option>
         </select>
@@ -128,17 +192,15 @@ export function BeneficiariosView({
             {filteredBeneficiarios.length === 0 ? (
               <tr>
                 <td colSpan={9} style={{ textAlign: 'center', padding: 28 }}>
-                  No hay beneficiarios registrados para los filtros seleccionados. Pulse «Limpiar filtros» para ver todo el padrón.
+                  No hay beneficiarios registrados para los filtros seleccionados. Pulse «Limpiar
+                  filtros» para ver todo el padrón.
                 </td>
               </tr>
             ) : (
               filteredBeneficiarios.map((r: any) => {
-                const camp = store.campanas.find(
-                  (c: any) => c.id === r.campaignId
-                );
+                const camp = store.campanas.find((c: any) => c.id === r.campaignId);
                 const canCheck =
-                  r.screeningResult === 'SUSPECTED' ||
-                  r.screeningResult === 'POSITIVE';
+                  manage && ['READY', 'FAILED'].includes(r.delivery) && !r.problems?.length;
                 const isChecked = selectedSepaIds.includes(r.clientId);
 
                 return (
@@ -147,14 +209,13 @@ export function BeneficiariosView({
                       {canCheck && (
                         <input
                           type="checkbox"
+                          aria-label={`Derivar a ${r.fullName}`}
                           checked={isChecked}
                           onChange={(e) => {
                             if (e.target.checked) {
                               setSelectedSepaIds([...selectedSepaIds, r.clientId]);
                             } else {
-                              setSelectedSepaIds(
-                                selectedSepaIds.filter((id) => id !== r.clientId)
-                              );
+                              setSelectedSepaIds(selectedSepaIds.filter((id) => id !== r.clientId));
                             }
                           }}
                         />
@@ -163,7 +224,7 @@ export function BeneficiariosView({
                     <td>
                       <div style={{ fontWeight: 700 }}>{r.fullName}</div>
                       <div style={{ fontSize: 12, color: 'var(--fpc-muted)' }}>
-                        DNI: {r.dni} · Tel: {r.phone || '—'}
+                        {r.documentType || 'DNI'} · {r.dni} · Tel: {r.phone || '—'}
                       </div>
                     </td>
                     <td>
@@ -176,13 +237,9 @@ export function BeneficiariosView({
                       </div>
                     </td>
                     <td>
-                      <span className="pill pill-gray">
-                        {getRecordFormLabel(r.form)}
-                      </span>{' '}
+                      <span className="pill pill-gray">{getRecordFormLabel(r.form)}</span>{' '}
                       {r.insurance && (
-                        <span className="pill pill-blue">
-                          {getInsuranceLabel(r.insurance)}
-                        </span>
+                        <span className="pill pill-blue">{getInsuranceLabel(r.insurance)}</span>
                       )}
                       <div
                         style={{
@@ -210,25 +267,21 @@ export function BeneficiariosView({
                     </td>
                     <td>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                        {Object.entries(r.examResults || {}).map(
-                          ([examId, resVal]: [string, any]) => {
-                            const meta = examNameById[examId];
-                            const label = meta
-                              ? `${meta.cancerName} · ${meta.examName}`
-                              : examId;
-                            const resLabel =
-                              resVal === 'POSITIVE'
-                                ? 'Positivo'
-                                : resVal === 'SUSPECTED'
+                        {Object.entries(r.examResults || {}).map(([examId, resVal]: [string, any]) => {
+                          const meta = examNameById[examId];
+                          const label = meta ? `${meta.cancerName} · ${meta.examName}` : examId;
+                          const resLabel =
+                            resVal === 'POSITIVE'
+                              ? 'Positivo'
+                              : resVal === 'SUSPECTED'
                                 ? 'Sospecha'
                                 : 'Negativo';
-                            return (
-                              <span key={examId} className="chip">
-                                {label}: <strong>{resLabel}</strong>
-                              </span>
-                            );
-                          }
-                        )}
+                          return (
+                            <span key={examId} className="chip">
+                              {label}: <strong>{resLabel}</strong>
+                            </span>
+                          );
+                        })}
                       </div>
                       {r.transcription && (
                         <div
@@ -263,37 +316,25 @@ export function BeneficiariosView({
                     </td>
                     <td>
                       <span
-                        className={`pill ${
-                          r.consentStatus === 'SIGNED' ? 'pill-green' : 'pill-gray'
-                        }`}
+                        className={`pill ${r.consentStatus === 'SIGNED' ? 'pill-green' : 'pill-gray'}`}
                       >
                         {r.consentStatus === 'SIGNED'
                           ? 'Firmado'
                           : r.consentStatus === 'REFUSED'
-                          ? 'No firmado'
-                          : 'Pendiente'}
+                            ? 'No firmado'
+                            : 'Pendiente'}
                       </span>
                     </td>
                     <td>
-                      {r.sepaStatus === 'PENDING_SEND' && (
-                        <span className="pill pill-amber">Por enviar</span>
-                      )}
-                      {r.sepaStatus === 'SENT' && (
-                        <span className="pill pill-blue">Enviado</span>
-                      )}
-                      {r.sepaStatus === 'ENROLLED' && (
-                        <span className="pill pill-green">Enrolado SEPA</span>
-                      )}
-                      {r.sepaStatus === 'NOT_ELIGIBLE' && (
-                        <span className="pill pill-gray">No aplica</span>
-                      )}
+                      <Referral row={r} refresh={refresh} manage={manage} />
                     </td>
                     <td>
                       <button
                         className="btn btn-sm"
+                        disabled={!manage || ['QUEUED', 'SENDING'].includes(r.delivery)}
                         onClick={() => setEditingRecord(structuredClone(r))}
                       >
-                        Editar
+                        {r.delivery === 'INCOMPLETE' ? 'Completar datos' : 'Editar'}
                       </button>
                     </td>
                   </tr>

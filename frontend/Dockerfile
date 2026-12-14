@@ -9,6 +9,8 @@ FROM node:22-alpine AS build
 WORKDIR /app
 # URL pública del backend: se incrusta en el bundle en tiempo de build
 ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_SEPA_WEB_URL
+ENV NEXT_PUBLIC_SEPA_WEB_URL=$NEXT_PUBLIC_SEPA_WEB_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
