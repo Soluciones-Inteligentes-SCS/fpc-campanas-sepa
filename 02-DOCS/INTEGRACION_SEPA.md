@@ -52,12 +52,32 @@ En Campañas se usa `POST /api/web/sepa/derivar` con `clientIds`, `POST /api/web
 | Sincronización | Revisión decimal como texto de hasta 19 dígitos y cursor de hasta 18 según el validador actual. Se auditan referencias externas desconocidas. | Unificar longitudes, política de retención, recuperación desde 0, frecuencia y plazo para alertar por caso sin cambios. |
 | Acceso y operación | Un CRM, credencial por entorno y roles Administrador o Coordinador. | Acordar sedes, alcance de cada rol, rotación, URL web y API por entorno y responsables de incidentes. |
 
+## Estado del despliegue en SEPA (fpc-backend y fpc-front)
+
+Los cambios del lado SEPA están fusionados y en producción: fpc-backend #17 y #18, y fpc-front #19 (14 dic 2026).
+
+| Verificación | Resultado |
+|---|---|
+| Workflow «Deploy production» del backend | Verde. Un task nuevo en ejecución, los anteriores apagados, y el log confirma el arranque de Nest. |
+| `/health` | OK, con la base disponible. |
+| `/api/v1/integrations/campaigns/health` | Responde 401 sin credenciales, como se espera con API key. |
+| Frontend | Task nuevo en ejecución y el sitio responde 200. Antes del merge pasaron `tsc` y `vitest` (16 pruebas) y `schema.d.ts` coincide con el OpenAPI del backend. |
+| API de prospectos en producción con un administrador | Login, `GET /prospects` y `GET /prospects/{id}` responden 200. |
+
+No verificado o pendiente:
+
+- La pantalla de prospectos no se abrió en un navegador. Falta recorrer ficha, comunicaciones y agenda de captación con un administrador.
+- ESLint reporta 7 errores y el chequeo de referencias legacy marca una violación (`clinical-drafts.ts:140`). Todos son anteriores a estos PR.
+- El frontend no tiene CI, solo despliegue.
+- Swagger y `docs-json` siguen apagados en producción (404).
+- Este estado cubre solo SEPA. La migración y el despliegue de Campañas en producción siguen pendientes.
+
 ## Puesta en marcha y pruebas
 
 1. Preparar bases separadas. Ejecutar la migración de Prospectos en SEPA y la [migración de Campañas](../database/POSTGRES.md). Para producción indicar explícitamente `FPC_IMPORT_FILE` en la primera importación. La base de demostración y sus cuentas no deben usarse para el corte.
 2. Configurar en el backend `DATABASE_URL`, `FPC_JWT_SECRET`, correo SMTP funcional para OTP y `CORS_ORIGINS`. Añadir `SEPA_BASE_URL` con la ruta completa y `CAMPAIGNS_API_TOKEN` compartido con SEPA, aleatorio de al menos 32 caracteres y distinto del JWT. Sin configuración se bloquean los envíos. La credencial nunca se compila en Next.
 3. En el build web configurar `NEXT_PUBLIC_API_URL` y opcionalmente `NEXT_PUBLIC_SEPA_WEB_URL`. Validar el enlace con un usuario autorizado del CRM.
 4. En backend ejecutar `npm ci`, `npm run build` y `npm test`. El modo normal valida ambas especificaciones, evidencia y métricas. Con dos bases desechables locales en 127.0.0.1, integración configurada, Campañas migrado y SEPA iniciado, usar `SEPA_TEST_LOCAL=yes npm test`. Detener otros trabajadores de Campañas durante la prueba. Solo en este entorno habilitar `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` de prueba para el enrolamiento completo con catálogo y agente. El test crea registros y simula una petición inválida en la cola. Mantener desactivadas las salidas externas del entorno.
-5. Verificar la suite independiente `scripts/test-prospects.mjs` en SEPA local y `npm run build` en frontend. Validar con el APK real, correo y datos de ensayo en staging antes de activar la operación. No se han realizado migraciones ni envíos contra producción.
+5. Verificar la suite independiente `scripts/test-prospects.mjs` en SEPA local y `npm run build` en frontend. Validar con el APK real, correo y datos de ensayo en staging antes de activar la operación. No se han realizado migraciones ni envíos de Campañas contra producción.
 
 El responsable de SEPA debe revisar el YAML y los casos descritos. Proponemos fijar una versión común en ambos repositorios una vez acordadas las decisiones y ejecutar las pruebas ante cambios incompatibles.
