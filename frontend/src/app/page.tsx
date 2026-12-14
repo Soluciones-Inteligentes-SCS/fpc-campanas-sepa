@@ -49,7 +49,7 @@ export default function FpcCampanasPortal() {
   const [filtroTipoCampana, setFiltroTipoCampana] = useState('Todos los tipos');
 
   // Filtros - Beneficiarios
-  const [filtroCampanaBen, setFiltroCampanaBen] = useState('CAM-026');
+  const [filtroCampanaBen, setFiltroCampanaBen] = useState('ALL');
   const [filtroTextoBen, setFiltroTextoBen] = useState('');
   const [filtroEstadoBen, setFiltroEstadoBen] = useState('Todos los estados');
   const [selectedSepaIds, setSelectedSepaIds] = useState<string[]>([]);
@@ -115,6 +115,15 @@ export default function FpcCampanasPortal() {
   }, []);
 
   const store = data?.store;
+  useEffect(()=>setSelectedSepaIds([]),[filtroCampanaBen,filtroEstadoBen,filtroTextoBen]);
+  useEffect(()=>{
+    if (!authUser || !data?.sync?.configured) return;
+    const pending=store?.records.some((r:any)=>['QUEUED','SENDING'].includes(r.delivery));
+    const id=setTimeout(()=>{if(!document.hidden) void fetchBootstrap();},pending?7000:300000);
+    const visible=()=>{if(!document.hidden) void fetchBootstrap()};
+    document.addEventListener('visibilitychange',visible);
+    return ()=>{clearTimeout(id);document.removeEventListener('visibilitychange',visible)};
+  },[data,authUser]);
 
   // Unifica el Ubigeo curado con las 25 regiones, 196 provincias y 1,874 distritos del Mapa Didáctico
   const ubigeoTree = useMemo(() => {
@@ -239,7 +248,10 @@ export default function FpcCampanasPortal() {
         (r.phone || '').toLowerCase().includes(filtroTextoBen.toLowerCase());
 
       let matchEstado = true;
-      if (filtroEstadoBen === 'Sospechoso o positivo') {
+      if(filtroEstadoBen==='READY') matchEstado=['READY','INCOMPLETE'].includes(r.delivery);
+      else if(filtroEstadoBen==='QUEUE') matchEstado=['QUEUED','SENDING'].includes(r.delivery);
+      else if(['FAILED','ACCEPTED'].includes(filtroEstadoBen)) matchEstado=r.delivery===filtroEstadoBen;
+      else if (filtroEstadoBen === 'Sospechoso o positivo') {
         matchEstado =
           r.screeningResult === 'SUSPECTED' || r.screeningResult === 'POSITIVE';
       } else if (filtroEstadoBen === 'Requieren contacto') {
@@ -397,17 +409,30 @@ export default function FpcCampanasPortal() {
       body: JSON.stringify({ clientIds: selectedSepaIds }),
     });
     if (!result.ok) return alert("No se pudo solicitar la derivación.");
+    const {results}=await result.json();
+    alert(results.map((item:any)=>store.records.find((r:any)=>r.clientId===item.clientId)?.fullName+' · '+
+      (item.existing?'Ya solicitado':item.reasons?.join(', ')||'En cola')).join('\n'));
     setSelectedSepaIds([]);
     await fetchBootstrap();
   }
 
   async function saveEditedRecord() {
     if (!editingRecord) return;
-    await authFetch(`${API_BASE}/api/web/beneficiarios/${editingRecord.clientId}`, {
+    const saved=await authFetch(`${API_BASE}/api/web/beneficiarios/${editingRecord.clientId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(editingRecord),
     });
+    if(!saved.ok) return alert('No se guardaron los cambios. Revise si existe una derivación pendiente o confirmada.');
+    if(editingRecord.newSignature){
+      const role=editingRecord.form==='CHILD'?'GUARDIAN':'SELF';
+      const template=store.consentTemplates.find((t:any)=>t.type===role);
+      const result=await authFetch(API_BASE+'/api/web/beneficiarios/'+editingRecord.clientId+'/consent',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({templateId:template.id,version:template.version,signer:editingRecord.signer,
+          signedAt:editingRecord.signedAt+'-05:00',signatureBase64:editingRecord.newSignature})});
+      if(!result.ok) return alert('La ficha se guardó sin la nueva constancia. Revise la firma PNG, el firmante y la fecha.');
+    }
     setEditingRecord(null);
     await fetchBootstrap();
   }
@@ -631,7 +656,7 @@ export default function FpcCampanasPortal() {
         )}
 
         {activeView === 'beneficiarios' && (
-          <BeneficiariosView
+          <BeneficiariosView sync={data.sync} refresh={fetchBootstrap} manage={['Administrador','Coordinador'].includes(authUser.rol)}
             store={store}
             filteredBeneficiarios={filteredBeneficiarios}
             examNameById={examNameById}

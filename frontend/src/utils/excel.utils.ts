@@ -1,3 +1,4 @@
+import {label} from './sepa';
 import * as XLSX from 'xlsx';
 import { getRecordFormLabel } from './campana.utils';
 
@@ -72,14 +73,7 @@ export function exportBeneficiariosToExcel(
         : r.screeningResult === 'NEGATIVE'
         ? 'Negativo'
         : 'Sin resultado';
-    const sepaText =
-      r.sepaStatus === 'ENROLLED'
-        ? 'Enrolado SEPA'
-        : r.sepaStatus === 'SENT'
-        ? 'Enviado a SEPA'
-        : r.sepaStatus === 'PENDING_SEND'
-        ? 'Por enviar'
-        : 'No aplica';
+    const sepaText=label(r.sepa?.status||r.delivery);
     return {
       documento_identidad: r.dni,
       nombres: r.fullName,
@@ -92,6 +86,10 @@ export function exportBeneficiariosToExcel(
       seguimiento: r.followUp ? 'Sí' : 'No',
       consentimiento: r.consentStatus === 'SIGNED' ? 'Sí' : 'No',
       estado_sepa: sepaText,
+      motivo: label(r.sepa?.closureReason||''),
+      intentos: r.sepa?.contactAttempts,
+      actualizado: r.sepa?.updatedAt,
+      paciente_activo:r.sepa?.activePatient,
     };
   });
   const ws = XLSX.utils.json_to_sheet(rows);

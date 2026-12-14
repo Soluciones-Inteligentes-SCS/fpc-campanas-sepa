@@ -1,3 +1,5 @@
+import { SyncNote } from './Sepa';
+import { label } from '../../utils/sepa';
 import React from 'react';
 import { ViewKey } from '../../types/campanas.types';
 import { getCampaignAudienceLabel } from '../../utils/campana.utils';
@@ -19,15 +21,24 @@ export function DashboardView({
   setFiltroEstadoBen,
   openNewCampanaModal,
 }: DashboardViewProps) {
+  const [campaign, select] = React.useState('');
+  const stats = data.byCampaign?.find((c: any) => c.campaignId === campaign) || data.embudo;
+  const stages = [
+    ['Participantes abordados', stats.participantes],
+    ['Con prueba clínica', stats.evaluados],
+    ['Sospecha o diagnóstico', stats.diagnosticoSospecha],
+    ['Derivaciones recibidas', stats.enColaSepa],
+    ['Contacto efectivo', stats.contactados],
+    ['Pacientes activos', stats.activos],
+  ] as const;
   return (
     <div>
       <div className="page-header">
         <div>
-          <h2 className="page-title">
-            Trazabilidad clínica desde el tamizaje hasta el Programa SEPA
-          </h2>
+          <h2 className="page-title">Trazabilidad clínica desde el tamizaje hasta el Programa SEPA</h2>
           <p className="page-sub">
-            Seguimiento continuo de las personas atendidas en campañas de salud, caravanas regionales y jornadas comunitarias hasta su ingreso al acompañamiento oncológico.
+            Seguimiento continuo de las personas atendidas en campañas de salud, caravanas regionales y
+            jornadas comunitarias hasta su ingreso al acompañamiento oncológico.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
@@ -57,63 +68,69 @@ export function DashboardView({
       <section className="clinical-ledger" aria-label="Flujo de conversión clínica SEPA">
         <div className="clinical-ledger-header">
           <div>
-            <h3 className="clinical-ledger-title">
-              Embudo de campaña y derivación al Programa SEPA
-            </h3>
+            <h3 className="clinical-ledger-title">Embudo de campaña y derivación al Programa SEPA</h3>
             <p className="clinical-ledger-desc">
               Consolidado de fichas registradas en jornadas preventivas y padrón de beneficiarios.
             </p>
           </div>
           <button
             className="btn btn-sm"
-            onClick={() => setActiveView('beneficiarios')}
+            onClick={() => {
+              setFiltroCampanaBen(campaign || 'ALL');
+              setFiltroEstadoBen('Todos los estados');
+              setActiveView('beneficiarios');
+            }}
           >
             Abrir padrón de beneficiarios
           </button>
         </div>
 
-        <div className="pipeline-strip">
-          <div className="pipeline-stage">
-            <div className="pipeline-stage-name">Participantes abordados</div>
-            <div className="pipeline-stage-figure">{data.embudo.participantes}</div>
-            <div className="pipeline-stage-caption">
-              Personas registradas en jornadas de tamizaje y sensibilización
-            </div>
-          </div>
-
-          <div className="pipeline-stage">
-            <div className="pipeline-stage-name">Con prueba clínica</div>
-            <div className="pipeline-stage-figure">{data.embudo.evaluados}</div>
-            <div className="pipeline-stage-caption">
-              Tamizaje físico, laboratorio o imagen registrado en ficha
-            </div>
-          </div>
-
-          <div className="pipeline-stage pipeline-stage-alert">
-            <div className="pipeline-stage-name">Sospecha o diagnóstico</div>
-            <div className="pipeline-stage-figure">{data.embudo.diagnosticoSospecha}</div>
-            <div className="pipeline-stage-caption">
-              Hallazgos que requieren contacto prioritario y navegación
-            </div>
-          </div>
-
-          <div className="pipeline-stage">
-            <div className="pipeline-stage-name">En cola de contacto SEPA</div>
-            <div className="pipeline-stage-figure">{data.embudo.enColaSepa}</div>
-            <div className="pipeline-stage-caption">
-              Derivados a gestión telefónica del Call Center SEPA
-            </div>
-          </div>
-
-          <div className="pipeline-stage pipeline-stage-enrolled">
-            <div className="pipeline-stage-name">Enrolados en Programa SEPA</div>
-            <div className="pipeline-stage-figure">{data.embudo.enroladosSepa}</div>
-            <div className="pipeline-stage-caption">
-              Pacientes incorporados formalmente al programa de acompañamiento
-            </div>
-          </div>
+        <div className="sepa-filter">
+          <select
+            className="select"
+            value={campaign}
+            aria-label="Campaña del embudo"
+            onChange={(e) => select(e.target.value)}
+          >
+            <option value="">Todas las campañas</option>
+            {data.byCampaign?.map((c: any) => (
+              <option key={c.campaignId} value={c.campaignId}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <SyncNote sync={data.sync} />
         </div>
-
+        <div className="pipeline-strip">
+          {stages.map(([title, count], i) => (
+            <div
+              key={title}
+              className={
+                'pipeline-stage ' +
+                (i === 5 ? 'pipeline-stage-enrolled' : i === 2 ? 'pipeline-stage-alert' : '')
+              }
+            >
+              <div className="pipeline-stage-name">{title}</div>
+              <div className="pipeline-stage-figure">{count}</div>
+              <div className="pipeline-stage-caption">
+                {i === 0
+                  ? 'Fichas registradas'
+                  : stages[i - 1][1]
+                    ? Math.round((count * 100) / stages[i - 1][1]) + ' % de la etapa anterior'
+                    : 'Sin base de comparación'}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="sepa-filter">
+          <strong>{stats.enroladosSepa} enrolamientos atribuidos</strong>
+          <span>{stats.previos} ya enrolados</span>
+          {Object.entries(stats.cierres || {}).map(([key, value]) => (
+            <span key={key}>
+              {label(key)} · {String(value)}
+            </span>
+          ))}
+        </div>
         <div className="ledger-summary-bar">
           <div className="ledger-metric">
             <span className="ledger-metric-label">Campañas activas / históricas</span>
@@ -132,12 +149,10 @@ export function DashboardView({
             </span>
           </div>
           <div className="ledger-metric">
-            <span className="ledger-metric-label">Tasa de enrolamiento SEPA</span>
+            <span className="ledger-metric-label">Enrolados sobre derivados</span>
             <span className="ledger-metric-val" style={{ color: 'var(--fpc-sepa-green)' }}>
-              {data.embudo.diagnosticoSospecha > 0
-                ? `${Math.round(
-                    (data.embudo.enroladosSepa / data.embudo.diagnosticoSospecha) * 100
-                  )}%`
+              {stats.enColaSepa > 0
+                ? `${Math.round((stats.enroladosSepa / stats.enColaSepa) * 100)}%`
                 : '0%'}
             </span>
           </div>
@@ -148,10 +163,7 @@ export function DashboardView({
         <div className="card">
           <div className="card-header-row">
             <h3 className="card-section-title">Campañas recientes</h3>
-            <button
-              className="btn btn-sm"
-              onClick={() => setActiveView('campanas')}
-            >
+            <button className="btn btn-sm" onClick={() => setActiveView('campanas')}>
               Ver todas las campañas
             </button>
           </div>
@@ -179,11 +191,7 @@ export function DashboardView({
                     {c.distrito}, {c.region}
                   </td>
                   <td>
-                    <span
-                      className={`pill ${
-                        c.estado === 'Activa' ? 'pill-green' : 'pill-gray'
-                      }`}
-                    >
+                    <span className={`pill ${c.estado === 'Activa' ? 'pill-green' : 'pill-gray'}`}>
                       {c.estado}
                     </span>
                   </td>
@@ -201,9 +209,7 @@ export function DashboardView({
 
         <div className="card">
           <div className="card-header-row">
-            <h3 className="card-section-title">
-              Población abordada por tipo de cáncer
-            </h3>
+            <h3 className="card-section-title">Población abordada por tipo de cáncer</h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {store.cancerTypes.map((ct: any) => {

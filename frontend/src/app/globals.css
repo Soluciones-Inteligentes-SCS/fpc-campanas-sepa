@@ -317,7 +317,7 @@ textarea:focus-visible {
 
 .pipeline-strip {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0,1fr));
   border-bottom: 1px solid var(--fpc-rule);
 }
 
@@ -760,4 +760,22 @@ tbody tr:last-child td {
   .form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.sepa-filter { display:flex; align-items:center; flex-wrap:wrap; gap:16px; padding:12px 24px; border-bottom:1px solid var(--fpc-rule); font-size:14px }
+.sepa-filter .select { max-width:min(100%,420px); width:auto }
+.sync-note { color:var(--fpc-sepa-green); font-size:14px; margin:8px 0 }
+.sync-note[data-warning=true] { color:#80410b; padding:10px 14px; background:var(--fpc-amber-tint); border-left:3px solid var(--fpc-amber) }
+.referral { min-width:165px; max-width:290px; white-space:normal; line-height:1.55; font-size:13px }
+.referral summary, .modal-box summary { cursor:pointer; color:var(--fpc-cobalt); padding:6px 0 }
+.referral .toolbar { margin:6px 0; flex-wrap:wrap }
+.sepa-confirm { max-width:min(640px,90vw); padding:24px; border:1px solid var(--fpc-rule); border-radius:12px; color:var(--fpc-ink); line-height:1.6 }
+.sepa-confirm::backdrop { background:rgba(28,25,24,.45) }
+.sepa-confirm ul { padding-left:18px; max-height:45vh; overflow:auto }
+.sepa-confirm li { border-bottom:1px solid var(--fpc-rule); padding:6px }
+@media (max-width: 900px) {
+  .masthead-inner, .masthead-status, .page-header, .clinical-ledger-header {flex-wrap:wrap;gap:12px}
+  .masthead-status {max-width:100%}
+  .page-header > div, .toolbar > .select, .toolbar > .input {min-width:0;max-width:100%}
+  .page-header > div {flex-wrap:wrap}
 }
