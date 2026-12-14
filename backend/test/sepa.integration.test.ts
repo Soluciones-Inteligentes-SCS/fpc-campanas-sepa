@@ -1,7 +1,7 @@
 import { synchronize } from '../src/sepa/sync';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { mobileRouter } from '../src/routes/mobile.routes';
 import { PNG } from 'pngjs';
 import express from 'express';
 import { pool } from '../src/db/postgres';
@@ -20,7 +20,9 @@ test(
     const admin = usuarios.find((u: any) => u.rol === 'Administrador' && u.activo);
     const token = signJwtToken(admin).token;
     const app = express();
-    app.use(express.json(), webRouter);
+    app.use(express.json());
+    app.use('/mobile', mobileRouter);
+    app.use(webRouter);
     const server = app.listen(0, '127.0.0.1');
     t.after(async () => {
       server.close();
@@ -68,6 +70,26 @@ test(
       (await pool!.query('SELECT * FROM campanas.derivaciones WHERE client_id=ANY($1)', [ids])).rows;
     const first = await fetchRows();
     assert.equal(first.length, 1);
+    assert.ok((await api('/health')).available);
+    assert.ok((await api('/catalogs')).statuses.includes('RECEIVED'));
+    assert.equal((await api('/referrals/validate', first[0].payload)).valid, true);
+    await call('/sepa/derivar', { clientIds: ids, targetStatus: 'ENROLLED' }, 'POST', 400);
+    const other = campanas.find((c: any) => c.id !== tenant && c.form === 'ADULT');
+    const same = (await call('/beneficiarios/import', { campaignId: other.id, rows: [rows[0]] }))
+      .records[0];
+    const identity = await pool.query('SELECT participante FROM campanas.registros WHERE client_id=$1', [
+      same.clientId,
+    ]);
+    assert.equal(identity.rows[0].participante, first[0].participante);
+    const base = process.env.SEPA_BASE_URL;
+    process.env.SEPA_BASE_URL = 'http://127.0.0.1:1';
+    try {
+      await deliver();
+    } finally {
+      process.env.SEPA_BASE_URL = base;
+    }
+    assert.equal((await fetchRows())[0].estado, 'QUEUED');
+    await pool.query('UPDATE campanas.cola SET siguiente=now() WHERE id=$1', [first[0].id]);
     const receipt = await api('/referrals', first[0].payload);
     await deliver();
     assert.equal((await fetchRows())[0].referral_id, receipt.referralId);
@@ -85,6 +107,25 @@ test(
     await deliver();
     assert.equal((await fetchRows()).filter((v) => v.estado === 'ACCEPTED').length, 3);
     await synchronize();
+    const cursor = async () =>
+      (await pool!.query('SELECT cursor_text FROM campanas.sync')).rows[0].cursor_text;
+    const before = await cursor();
+    const savedFetch = global.fetch;
+    const simulated = {
+      ...(await fetchRows())[0].resumen,
+      revision: String(BigInt(before) + 1n),
+      status: 'CANCELLED',
+    };
+    global.fetch = async () =>
+      Response.json({ items: [simulated, {}], hasMore: false, nextCursor: String(BigInt(before) + 2n) });
+    try {
+      await assert.rejects(synchronize());
+    } finally {
+      global.fetch = savedFetch;
+    }
+    assert.equal(await cursor(), before);
+    assert.ok((await fetchRows()).every((r) => r.resumen.status === 'RECEIVED'));
+    await synchronize();
     const accepted = (await fetchRows())[0];
     const id = accepted.referral_id;
     const revision = accepted.revision;
@@ -97,5 +138,23 @@ test(
     const dashboard = await call('/bootstrap');
     assert.ok(dashboard.embudo.enColaSepa >= 3);
     assert.equal(dashboard.sync.stale, false);
+    const pull = 'http://127.0.0.1:' + port + '/mobile/sync/pull';
+    assert.equal((await fetch(pull)).status, 401);
+    const mobileToken = signJwtToken({ ...admin, rol: 'Promotor' }, true).token;
+    const response = await fetch(pull, { headers: { Authorization: 'Bearer ' + mobileToken } });
+    assert.equal(response.status, 200);
+    assert.equal(
+      (await response.json()).recordStatuses.find((r: any) => r.clientId === accepted.client_id)
+        .sepaStatus,
+      'REJECTED',
+    );
+    assert.equal(
+      (
+        await fetch('http://127.0.0.1:' + port + '/bootstrap', {
+          headers: { Authorization: 'Bearer ' + mobileToken },
+        })
+      ).status,
+      401,
+    );
   },
 );

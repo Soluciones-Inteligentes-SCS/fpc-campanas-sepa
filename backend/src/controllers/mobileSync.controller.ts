@@ -1,4 +1,4 @@
-import {projection} from '../sepa/report';
+import { projection } from '../sepa/report';
 import { attach, eligible, invalidate, sameConsent } from '../services/evidence';
 import { Request, Response } from 'express';
 import {
@@ -31,7 +31,7 @@ export async function mobileSyncPull(_req: Request, res: Response) {
         r.sepaStatus === 'SENT' ||
         r.sepaStatus === 'ENROLLED' ||
         r.sepaStatus === 'REJECTED' ||
-        Boolean(r.transcription)
+        Boolean(r.transcription),
     )
     .map((r) => ({
       clientId: r.clientId,
@@ -79,8 +79,9 @@ export function mobilePutRecord(req: Request, res: Response) {
   const dto = req.body as RecordDto;
 
   const existing = store.records.find((r) => r.clientId === (dto.clientId || clientId));
-  const examResults: Record<string, 'NEGATIVE' | 'SUSPECTED' | 'POSITIVE'> =
-    existing?.examResults || {};
+  const examResults: Record<string, 'NEGATIVE' | 'SUSPECTED' | 'POSITIVE'> = {
+    ...existing?.examResults,
+  };
 
   if (dto.examsTaken && dto.examsTaken.length > 0 && dto.screeningResult) {
     for (const examId of dto.examsTaken) {
@@ -90,14 +91,34 @@ export function mobilePutRecord(req: Request, res: Response) {
     }
   }
 
-  if ((dto.clientId && dto.clientId !== clientId) || !dto.dni || !dto.fullName ||
-      !store.campanas.some(c=>c.id===dto.campaignId) ||
-      (existing && (existing.dni!==dto.dni || existing.campaignId!==dto.campaignId))) {
-    return res.status(400).json({error:'INVALID_RECORD'});
+  if (
+    (dto.clientId && dto.clientId !== clientId) ||
+    typeof dto.dni !== 'string' ||
+    typeof dto.fullName !== 'string' ||
+    typeof dto.phone !== 'string' ||
+    !dto.fullName.trim() ||
+    !Array.isArray(dto.examsTaken) ||
+    (existing && existing.origen !== 'APP_MOVIL') ||
+    !store.campanas.some((c) => c.id === dto.campaignId) ||
+    (existing && (existing.dni !== dto.dni || existing.campaignId !== dto.campaignId))
+  ) {
+    return res.status(400).json({ error: 'INVALID_RECORD' });
   }
-  const eligibleForSepa = eligible(dto.screeningResult);
-  const sepaStatus = existing && ['SENT','ENROLLED','REJECTED'].includes(existing.sepaStatus)
-    ? existing.sepaStatus : eligibleForSepa ? 'PENDING_SEND' : 'NOT_ELIGIBLE';
+  const values = Object.values(examResults);
+  const result = values.includes('POSITIVE')
+    ? 'POSITIVE'
+    : values.includes('SUSPECTED')
+      ? 'SUSPECTED'
+      : values.length
+        ? 'NEGATIVE'
+        : dto.screeningResult;
+  const eligibleForSepa = eligible(result);
+  const sepaStatus =
+    existing && ['SENT', 'ENROLLED', 'REJECTED'].includes(existing.sepaStatus)
+      ? existing.sepaStatus
+      : eligibleForSepa
+        ? 'PENDING_SEND'
+        : 'NOT_ELIGIBLE';
 
   const unified: UnifiedBeneficiaryRecord = {
     clientId: dto.clientId || clientId,
@@ -117,7 +138,7 @@ export function mobilePutRecord(req: Request, res: Response) {
     extraPhone: dto.extraPhone ?? null,
     priorSymptoms: dto.priorSymptoms ?? null,
     testTaken: dto.testTaken ?? null,
-    screeningResult: dto.screeningResult ?? null,
+    screeningResult: result ?? null,
     medicalIndication: dto.medicalIndication ?? null,
     followUp: Boolean(dto.followUp || eligibleForSepa),
     appliesSepa: Boolean(eligibleForSepa),
@@ -163,8 +184,14 @@ export function mobilePutSignature(req: Request, res: Response) {
     return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
   }
 
-  if (!attach(record, Buffer.isBuffer(req.body) ? req.body : req.body?.signatureBase64, store.consentTemplates)) {
-    return res.status(422).json({error:'INVALID_CONSENT'});
+  if (
+    !attach(
+      record,
+      Buffer.isBuffer(req.body) ? req.body : req.body?.signatureBase64,
+      store.consentTemplates,
+    )
+  ) {
+    return res.status(422).json({ error: 'INVALID_CONSENT' });
   }
   saveStore();
   return res.json({ status: 'UPLOADED', clientId });
@@ -195,15 +222,18 @@ export function mobilePutAudio(req: Request, res: Response) {
   });
 }
 
-export function mobileSepaReferral(req: Request, res: Response) {
+export async function mobileSepaReferral(req: Request, res: Response) {
   const clientId = req.params.clientId;
   const record = store.records.find((r) => r.clientId === clientId);
   if (!record) {
     return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
   }
   if (!eligible(record.screeningResult) || !record.evidenceId) {
-    return res.status(422).json({error:'NOT_READY'});
+    return res.status(422).json({ error: 'NOT_READY' });
   }
   // El promotor solicita revisión. La sede confirma el envío.
-  return res.status(202).json({status:'PENDING_REVIEW', clientId, sepaStatus:record.sepaStatus});
+  const status = (await projection()).find((r) => r.clientId === clientId)!;
+  if (status.delivery === 'ACCEPTED')
+    return res.json({ status: 'SENT', clientId, sepaStatus: status.sepaStatus });
+  return res.status(202).json({ status: 'PENDING_REVIEW', clientId, sepaStatus: null });
 }

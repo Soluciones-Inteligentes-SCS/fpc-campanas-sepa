@@ -1,3 +1,5 @@
+import 'dotenv/config';
+import {pool} from './db/postgres';
 import { startSync } from './sepa/sync';
 import { startOutbox } from './sepa/outbox';
 import express from 'express';
@@ -26,7 +28,13 @@ app.use(
   })
 );
 
-app.get('/health', (_req, res) => {
+app.get('/health', async (_req, res) => {
+  if(pool){
+    try{
+      const result=await pool.query('SELECT 1 FROM campanas.portal CROSS JOIN campanas.sync');
+      if(!result.rowCount) throw Error();
+    } catch { return res.status(503).json({status:'database_unavailable'}); }
+  }
   res.json({ status: 'ok', uptime: Math.round(process.uptime()) });
 });
 app.use(securityHeadersMiddleware);

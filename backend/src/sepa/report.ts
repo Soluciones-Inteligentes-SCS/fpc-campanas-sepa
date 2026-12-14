@@ -25,6 +25,7 @@ export async function projection() {
     const problems = missing(r);
     return {
       ...r,
+      consentStatus: r.consentStatus === 'SIGNED' && !r.evidenceId ? 'PENDING' : r.consentStatus,
       signatureBase64: null,
       audioBase64: null,
       sepa: remote,
@@ -44,6 +45,14 @@ type Rows = Awaited<ReturnType<typeof projection>>;
 export function funnel(rows: Rows) {
   const received = rows.filter((r) => r.delivery === 'ACCEPTED');
   const conversions = received.filter((r) => r.sepa?.status === 'ENROLLED');
+  function meanHours(field: 'firstContactAt' | 'enrolledAt') {
+    const intervals = received
+      .map(({ sepa }) => (Date.parse(sepa?.[field]) - Date.parse(sepa?.receivedAt)) / 3600000)
+      .filter((hours) => Number.isFinite(hours) && hours >= 0);
+    return intervals.length
+      ? Number((intervals.reduce((a, b) => a + b, 0) / intervals.length).toFixed(1))
+      : null;
+  }
   const closures: Record<string, number> = {};
   for (const { sepa } of received)
     if (sepa?.status === 'NOT_ENROLLED' && sepa.closureReason) {
@@ -58,6 +67,9 @@ export function funnel(rows: Rows) {
     enroladosSepa: new Set(conversions.map((r) => r.sepa.prospectId)).size,
     activos: new Set(conversions.filter((r) => r.sepa.activePatient).map((r) => r.sepa.prospectId)).size,
     previos: received.filter((r) => r.sepa?.status === 'ALREADY_ENROLLED').length,
+    intentos: received.reduce((sum, r) => sum + (r.sepa?.contactAttempts ?? 0), 0),
+    horasContacto: meanHours('firstContactAt'),
+    horasEnrolamiento: meanHours('enrolledAt'),
     cierres: closures,
   };
 }
