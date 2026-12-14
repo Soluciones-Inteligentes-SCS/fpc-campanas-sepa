@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react"
+import { useMutation } from "@tanstack/react-query"
+import { sepa } from "@/api/endpoints"
+import { useRefrescar } from "@/hooks/use-datos"
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom"
 import type { ColumnDef } from "@tanstack/react-table"
 import {
@@ -160,6 +163,11 @@ function Conexion({
     unavailable: boolean
   }
 }) {
+  const refrescar = useRefrescar()
+  const actualizar = useMutation({
+    mutationFn: sepa.sincronizar,
+    onSettled: () => refrescar(),
+  })
   if (!sync.configured)
     return (
       <div className="mb-4">
@@ -169,20 +177,29 @@ function Conexion({
         </InlineAlert>
       </div>
     )
-  const caido = sync.unavailable || !!sync.error
+  const caido = sync.unavailable || !!sync.error || actualizar.isError
   return (
-    <p
-      className={cn(
-        "mb-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13px]",
-        caido ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800",
-      )}
-    >
-      {caido ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-      {caido
-        ? "SEPA no responde: las derivaciones quedan en cola y se envían solas"
-        : "SEPA conectado"}
-      {sync.last && ` · última actualización ${fechaHora(sync.last)}`}
-    </p>
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <p
+        className={cn(
+          "inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13px]",
+          caido ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800",
+        )}
+      >
+        {caido ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
+        {caido
+          ? "SEPA no responde: las derivaciones quedan en cola y se envían solas"
+          : "SEPA conectado"}
+        {sync.last && ` · última actualización ${fechaHora(sync.last)}`}
+      </p>
+      <Button
+        icon={RotateCw}
+        disabled={actualizar.isPending}
+        onClick={() => actualizar.mutate()}
+      >
+        Actualizar ahora
+      </Button>
+    </div>
   )
 }
 

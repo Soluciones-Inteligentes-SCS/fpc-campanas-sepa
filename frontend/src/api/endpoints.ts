@@ -138,6 +138,8 @@ export const sepa = {
       "/sepa/derivar",
       { body: { clientIds } },
     ),
+  /** Trae ahora los cambios de SEPA (además de la sincronización cada 5 minutos). */
+  sincronizar: () => api<{ ok: boolean }>("/sepa/sync", { body: {} }),
   gestionar: (
     referralId: string,
     accion: "contact" | "reopen" | "cancel" | "refresh",
