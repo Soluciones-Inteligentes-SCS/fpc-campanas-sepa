@@ -90,9 +90,61 @@ function loadStore(): StoreState {
   }
 }
 
-export const store: StoreState = loadStore();
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { RequestHandler } from 'express';
+import type { PoolClient } from 'pg';
+import { persistRecord, pool, transaction } from '../db/postgres';
+
+const local = pool ? undefined : loadStore();
+const context = new AsyncLocalStorage<{ state: StoreState; db: PoolClient; dirty: boolean }>();
+export const currentDb = () => context.getStore()?.db;
+function state() {
+  const value = context.getStore()?.state ?? local;
+  if (!value) throw Error('Operación fuera de transacción');
+  return value;
+}
+
+// Los controladores existentes acceden al estado de su propia solicitud.
+export const store = new Proxy({} as StoreState, {
+  get: (_, key) => Reflect.get(state(),key),
+  set: (_, key, value) => Reflect.set(state(),key,value),
+  ownKeys: () => Reflect.ownKeys(state()),
+  getOwnPropertyDescriptor: (_,key) => Reflect.getOwnPropertyDescriptor(state(),key)
+});
+
+export function scoped(handler: RequestHandler): RequestHandler {
+  return async (req,res,next) => {
+    const send = res.json.bind(res);
+    try {
+      if (!pool) return await handler(req,res,next);
+      let response: unknown;
+      let ready = false;
+      res.json = body => { response = body; ready = true; return res; };
+      await transaction(async db => {
+        const lock = req.method === 'GET' ? 'FOR SHARE' : 'FOR UPDATE';
+        const portal = (await db.query('SELECT data FROM campanas.portal ' + lock)).rows[0].data;
+        const records = (await db.query('SELECT data FROM campanas.registros ORDER BY orden DESC')).rows.map(r=>r.data);
+        const previous = new Map(records.map(r=>[r.clientId,JSON.stringify(r)]));
+        const scope = {state:{...portal,records} as StoreState, db, dirty:false};
+        await context.run(scope, async () => { await handler(req,res,next); });
+        if (!scope.dirty) return;
+        const {records: updated,...data} = scope.state;
+        await db.query('UPDATE campanas.portal SET data=$1',[data]);
+        for (const record of updated.slice().reverse()) {
+          if (previous.get(record.clientId) !== JSON.stringify(record)) await persistRecord(db,record);
+        }
+      });
+      if (ready) send(response);
+    } catch (err) {
+      console.error('Error procesando solicitud', (err as {code?:string}).code);
+      if (!res.headersSent) { res.status(500); send({error:'REQUEST_FAILED'}); }
+    }
+  };
+}
 
 export function saveStore(): void {
+  const scope = context.getStore();
+  if (scope) { scope.dirty = true; return; }
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }

@@ -52,6 +52,8 @@ export interface WebCampaignModel {
 }
 
 export interface UnifiedBeneficiaryRecord {
+  documentType?: 'DNI' | 'CE' | 'CPP';
+  evidenceId?: string;
   clientId: string;
   campaignId: string;
   workdayId: string;

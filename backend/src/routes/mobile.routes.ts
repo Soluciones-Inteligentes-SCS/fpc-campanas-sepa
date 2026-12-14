@@ -1,3 +1,4 @@
+import { scoped } from '../repositories/store.repository';
 import { Router } from 'express';
 import {
   mobileLogin,
@@ -17,15 +18,15 @@ import {
 export const mobileRouter = Router();
 
 // 1. Autenticación Móvil OTP (2 pasos)
-mobileRouter.post('/auth/login', mobileLogin);
-mobileRouter.post('/auth/verify-otp', mobileVerifyOtp);
-mobileRouter.post('/auth/resend-otp', mobileResendOtp);
-mobileRouter.post('/auth/logout', mobileLogout);
+mobileRouter.post('/auth/login', scoped(mobileLogin));
+mobileRouter.post('/auth/verify-otp', scoped(mobileVerifyOtp));
+mobileRouter.post('/auth/resend-otp', scoped(mobileResendOtp));
+mobileRouter.post('/auth/logout', scoped(mobileLogout));
 
 // 2. Sincronización Pull & Push (Room SQLite campanas.db)
-mobileRouter.get('/sync/pull', mobileSyncPull);
-mobileRouter.put('/workdays/:clientId', mobilePutWorkday);
-mobileRouter.put('/records/:clientId', mobilePutRecord);
-mobileRouter.put('/records/:clientId/signature', mobilePutSignature);
-mobileRouter.put('/records/:clientId/audio', mobilePutAudio);
-mobileRouter.post('/records/:clientId/sepa-referral', mobileSepaReferral);
+mobileRouter.get('/sync/pull', scoped(mobileSyncPull));
+mobileRouter.put('/workdays/:clientId', scoped(mobilePutWorkday));
+mobileRouter.put('/records/:clientId', scoped(mobilePutRecord));
+mobileRouter.put('/records/:clientId/signature', scoped(mobilePutSignature));
+mobileRouter.put('/records/:clientId/audio', scoped(mobilePutAudio));
+mobileRouter.post('/records/:clientId/sepa-referral', scoped(mobileSepaReferral));
