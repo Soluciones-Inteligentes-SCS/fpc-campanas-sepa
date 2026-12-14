@@ -12,12 +12,12 @@ const JWT_SECRET =
 /** Código OTP fijo para entornos demo (DEMO_OTP_CODE). Vacío = OTP aleatorio. */
 export function getDemoOtpCode(): string | null {
   const code = (process.env.DEMO_OTP_CODE || '').trim();
-  return process.env.DATABASE_URL ? null : code || null;
+  return code || null;
 }
 
 /** OTP de 6 dígitos: el fijo de demo si está configurado; si no, aleatorio criptográfico. */
 export function issueOtpCode(): string {
-  return getDemoOtpCode() ?? String(crypto.randomInt(100000, 999999));
+  return getDemoOtpCode() ?? String(crypto.randomInt(100000, 1000000));
 }
 
 const TOKEN_TTL_SECONDS = 8 * 60 * 60; // 8 horas de jornada laboral

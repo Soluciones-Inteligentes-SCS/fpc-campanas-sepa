@@ -16,9 +16,9 @@ import {
 
 async function challenge(user: (typeof store.usuarios)[number], res: Response) {
   const challengeId = crypto.randomUUID();
-  const otp = pool ? issueOtpCode() : (getDemoOtpCode() ?? '482910');
+  const otp = issueOtpCode();
   if (
-    pool &&
+    !getDemoOtpCode() &&
     !(await sendOtpEmail({ to: user.email, nombre: user.nombre, otpCode: otp, purpose: 'LOGIN_2FA' }))
       .sent
   ) {
