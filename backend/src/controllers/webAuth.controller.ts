@@ -185,7 +185,7 @@ export async function webLoginStep1(req: Request, res: Response) {
         rol: user.rol,
       },
       // Si SMTP está configurado y envió el correo real, no autocompletamos el código en pantalla
-      demoOtpCode: emailResult.sent || getDemoOtpCode() ? undefined : randomOtp,
+      demoOtpCode: process.env.DATABASE_URL || emailResult.sent || getDemoOtpCode() ? undefined : randomOtp,
     });
   }
 
@@ -581,7 +581,7 @@ export async function webForgotPasswordRequest(req: Request, res: Response) {
     maskedEmail: maskEmail(user.email),
     expiresInSec: 600,
     emailSent: emailResult.sent,
-    demoOtpCode: emailResult.sent || getDemoOtpCode() ? undefined : randomOtp,
+    demoOtpCode: process.env.DATABASE_URL || emailResult.sent || getDemoOtpCode() ? undefined : randomOtp,
   });
 }
 

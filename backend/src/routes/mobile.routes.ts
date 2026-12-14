@@ -1,3 +1,5 @@
+import { pool } from '../db/postgres';
+import { requireWebAuth } from '../services/security.service';
 import { scoped } from '../repositories/store.repository';
 import { Router } from 'express';
 import {
@@ -24,6 +26,7 @@ mobileRouter.post('/auth/resend-otp', scoped(mobileResendOtp));
 mobileRouter.post('/auth/logout', scoped(mobileLogout));
 
 // 2. Sincronización Pull & Push (Room SQLite campanas.db)
+if (pool) mobileRouter.use(requireWebAuth(undefined,true));
 mobileRouter.get('/sync/pull', scoped(mobileSyncPull));
 mobileRouter.put('/workdays/:clientId', scoped(mobilePutWorkday));
 mobileRouter.put('/records/:clientId', scoped(mobilePutRecord));

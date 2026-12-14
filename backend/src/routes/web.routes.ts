@@ -8,6 +8,7 @@ import {
 } from '../controllers/campanas.controller';
 import {
   derivarSepa,
+  uploadConsent,
   importBeneficiarios,
   updateBeneficiario,
 } from '../controllers/beneficiarios.controller';
@@ -57,8 +58,9 @@ webRouter.post('/campanas', requireWebAuth(), scoped(createCampana));
 webRouter.put('/campanas/:id', requireWebAuth(), scoped(updateCampana));
 
 // 2. Padrón de Beneficiarios y Derivación al Programa SEPA
-webRouter.put('/beneficiarios/:clientId', requireWebAuth(), scoped(updateBeneficiario));
-webRouter.post('/beneficiarios/import', requireWebAuth(), scoped(importBeneficiarios));
+webRouter.put('/beneficiarios/:clientId', requireWebAuth(['Administrador','Coordinador']), scoped(updateBeneficiario));
+webRouter.post('/beneficiarios/import', requireWebAuth(['Administrador','Coordinador']), scoped(importBeneficiarios));
+webRouter.post('/beneficiarios/:clientId/consent', requireWebAuth(['Administrador','Coordinador']), scoped(uploadConsent));
 webRouter.post('/sepa/derivar', requireWebAuth(), scoped(derivarSepa));
 
 // 3. Catálogos de Mantenimiento

@@ -384,18 +384,19 @@ export default function FpcCampanasPortal() {
     await fetchBootstrap();
   }
 
-  async function handleDerivarSepa(targetStatus: 'SENT' | 'ENROLLED' = 'SENT') {
+  async function handleDerivarSepa() {
     if (selectedSepaIds.length === 0) {
       alert(
         'Seleccione al menos un beneficiario con resultado sospechoso o positivo.'
       );
       return;
     }
-    await authFetch(`${API_BASE}/api/web/sepa/derivar`, {
+    const result = await authFetch(`${API_BASE}/api/web/sepa/derivar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientIds: selectedSepaIds, targetStatus }),
+      body: JSON.stringify({ clientIds: selectedSepaIds }),
     });
+    if (!result.ok) return alert("No se pudo solicitar la derivación.");
     setSelectedSepaIds([]);
     await fetchBootstrap();
   }
