@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 frontend/node_modules/
+frontend/dist/
 backend/node_modules/
 
 # Next.js & TypeScript build outputs
