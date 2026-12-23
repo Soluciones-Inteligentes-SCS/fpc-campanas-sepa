@@ -6,8 +6,6 @@ import {
   mobileLogin,
   mobileLogout,
   mobileRefresh,
-  mobileResendOtp,
-  mobileVerifyOtp,
 } from '../controllers/mobileAuth.controller';
 import {
   mobilePutAudio,
@@ -22,10 +20,8 @@ import {
 
 export const mobileRouter = Router();
 
-// 1. Autenticación Móvil OTP (2 pasos)
+// 1. Acceso: usuario, contraseña y código de la campaña (una vez por teléfono; luego PIN local)
 mobileRouter.post('/auth/login', scoped(mobileLogin));
-mobileRouter.post('/auth/verify-otp', scoped(mobileVerifyOtp));
-mobileRouter.post('/auth/resend-otp', scoped(mobileResendOtp));
 mobileRouter.post('/auth/logout', scoped(mobileLogout));
 mobileRouter.post('/auth/refresh', scoped(mobileRefresh));
 

@@ -6,9 +6,18 @@ import {
   generateInviteSetupToken,
   hashPassword,
 } from '../services/security.service';
+import { limpiarVigencia } from '../services/acceso.service';
+
+const ROLES = ['Administrador', 'Coordinador', 'Promotor'] as const;
+const actorRol = (req: Request) => (req as any).authUser?.rol as string | undefined;
 
 export async function createUsuario(req: Request, res: Response) {
-  const { nombre, username, email, rol, activo, password } = req.body;
+  const { nombre, username, email, rol, activo, password, vigenciaDesde, vigenciaHasta, accesoPermanente } = req.body;
+  const vigencia = limpiarVigencia(vigenciaDesde, vigenciaHasta);
+  if (!vigencia) return res.status(400).json({ error: 'INVALID_PERIOD' });
+  if (rol !== undefined && !ROLES.includes(rol)) return res.status(400).json({ error: 'INVALID_ROLE' });
+  if (rol === 'Administrador' && actorRol(req) === 'Coordinador')
+    return res.status(403).json({ error: 'FORBIDDEN_ROLE' });
   const cleanUser = String(username || email || '')
     .trim()
     .toLowerCase();
@@ -39,7 +48,12 @@ export async function createUsuario(req: Request, res: Response) {
       : ('PENDIENTE_ACTIVACION' as const),
     setupTokenHash: invite.tokenHash,
     setupTokenExpiresAt: invite.expiresAt,
+    vigenciaDesde: vigencia.desde,
+    vigenciaHasta: vigencia.hasta,
+    accesoPermanente: Boolean(accesoPermanente),
   };
+  if (store.usuarios.some((u) => u.email === nuevo.email || u.username === nuevo.username))
+    return res.status(409).json({ error: 'USER_EXISTS' });
   store.usuarios.push(nuevo);
   saveStore();
 
@@ -203,4 +217,41 @@ export function createEncuesta(req: Request, res: Response) {
   store.surveys.push(nueva);
   saveStore();
   return res.status(201).json(nueva);
+}
+
+/**
+ * PUT /catalogos/usuarios/:id — datos, rol, periodo de activación y acceso permanente.
+ * Un coordinador no edita administradores ni asciende a nadie a administrador.
+ */
+export function updateUsuario(req: Request, res: Response) {
+  const u = store.usuarios.find((x) => x.id === req.params.id);
+  if (!u) return res.status(404).json({ error: 'NOT_FOUND' });
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const coordinador = actorRol(req) === 'Coordinador';
+  if (coordinador && (u.rol === 'Administrador' || body.rol === 'Administrador'))
+    return res.status(403).json({ error: 'FORBIDDEN_ROLE' });
+
+  const nombre = body.nombre === undefined ? u.nombre : String(body.nombre).trim();
+  const email = body.email === undefined ? u.email : String(body.email).trim().toLowerCase();
+  const rol = body.rol === undefined ? u.rol : body.rol;
+  if (!nombre || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'INVALID_USER' });
+  if (!ROLES.includes(rol as (typeof ROLES)[number])) return res.status(400).json({ error: 'INVALID_ROLE' });
+  if (store.usuarios.some((x) => x.id !== u.id && x.email === email))
+    return res.status(409).json({ error: 'USER_EXISTS' });
+  const vigencia =
+    'vigenciaDesde' in body || 'vigenciaHasta' in body
+      ? limpiarVigencia(body.vigenciaDesde, body.vigenciaHasta)
+      : { desde: u.vigenciaDesde ?? null, hasta: u.vigenciaHasta ?? null };
+  if (!vigencia) return res.status(400).json({ error: 'INVALID_PERIOD' });
+
+  u.nombre = nombre;
+  u.email = email;
+  u.rol = rol as (typeof ROLES)[number];
+  u.vigenciaDesde = vigencia.desde;
+  u.vigenciaHasta = vigencia.hasta;
+  if ('accesoPermanente' in body) u.accesoPermanente = Boolean(body.accesoPermanente);
+  if ('activo' in body) u.activo = Boolean(body.activo);
+  saveStore();
+  const { passwordHash: _omitted, setupTokenHash: _sth, ...safeUser } = u;
+  return res.json(safeUser);
 }

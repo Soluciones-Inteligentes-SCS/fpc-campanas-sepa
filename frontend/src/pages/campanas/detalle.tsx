@@ -39,7 +39,9 @@ import {
   esCaravana,
   estadoCampana,
   lugarCampana,
+  puedeOperar,
 } from "@/lib/domain"
+import { AccesoApp } from "@/components/acceso-app"
 import { resultadosPendientes } from "@/lib/derivados"
 import { fechaCorta, haceCuanto, numero, plural, rango } from "@/lib/format"
 import { ListaParticipantes } from "@/pages/participantes/lista"
@@ -202,7 +204,13 @@ export default function CampanaPage() {
       </div>
 
       {tab === "resumen" && (
-        <Resumen c={c} d={data} idx={idx} caravana={caravana} />
+        <Resumen
+          c={c}
+          d={data}
+          idx={idx}
+          caravana={caravana}
+          gestiona={puedeOperar(yo.rol)}
+        />
       )}
       {tab === "seguimiento" && <Seguimiento c={c} d={data} idx={idx} />}
       {tab === "participantes" && <ListaParticipantes campanaFija={c.id} />}
@@ -258,11 +266,13 @@ function Resumen({
   d,
   idx,
   caravana,
+  gestiona,
 }: {
   c: Campana
   d: Bootstrap
   idx: Indices
   caravana: boolean
+  gestiona: boolean
 }) {
   const ceco = d.store.cecos.find((x) => x.codigo === c.cecoCodigo)
   const pruebas = Object.entries(c.screenings).filter(([, ex]) => ex.length)
@@ -353,6 +363,7 @@ function Resumen({
             Ver participantes
           </Link>
         </Card>
+        <AccesoApp c={c} usuarios={d.store.usuarios} gestiona={gestiona} />
         <Card title="Identificador">
           <p className="text-sm text-zinc-700 tabular-nums">{c.id}</p>
           <p className="mt-1 text-[13px] text-zinc-500">

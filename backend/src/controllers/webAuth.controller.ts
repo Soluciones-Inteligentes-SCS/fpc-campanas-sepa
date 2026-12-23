@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { usuarioVigente } from '../services/acceso.service';
 import crypto from 'crypto';
 import { saveStore, store } from '../repositories/store.repository';
 import { maskEmail } from '../services/campana.service';
@@ -141,6 +142,13 @@ export async function webLoginStep1(req: Request, res: Response) {
     return res.status(403).json({
       error: 'ACCOUNT_DISABLED',
       message: 'Su cuenta se encuentra inactiva. Contacte al Administrador del sistema.',
+    });
+  }
+  if (!usuarioVigente(user)) {
+    logAccessEvent(cleanId, ip, 'Intento de acceso fuera del periodo de activación', 'FALLIDO');
+    return res.status(403).json({
+      error: 'ACCOUNT_OUT_OF_PERIOD',
+      message: 'Tu cuenta no está habilitada en estas fechas. Contacta al Administrador del sistema.',
     });
   }
 

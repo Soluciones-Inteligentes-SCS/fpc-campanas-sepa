@@ -123,6 +123,15 @@ export default function FichaPage() {
         </div>
       )}
 
+      {p.accessFlag && (
+        <div className="mb-4">
+          <InlineAlert tone="warning">
+            {p.accessFlag === "CLOCK_AHEAD"
+              ? "La fecha de registro es posterior a la llegada al servidor: el reloj del teléfono estaba adelantado. Revisa la fecha real con el promotor."
+              : "Se registró fuera de las fechas de acceso del promotor a esta campaña. Confirma con el equipo que la atención fue real."}
+          </InlineAlert>
+        </div>
+      )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           <Card title="Línea de tiempo">

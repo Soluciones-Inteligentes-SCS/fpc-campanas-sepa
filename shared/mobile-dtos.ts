@@ -31,18 +31,26 @@ export type RecordOriginType = 'APP_MOVIL' | 'WEB_MANUAL' | 'IMPORTACION_EXCEL';
 export interface LoginRequestDto {
   email: string;
   password: string;
+  /**
+   * Código de acceso de la campaña. Se pide una vez por teléfono; después la app abre con PIN.
+   * No lo necesita un usuario con acceso permanente.
+   */
+  accessCode?: string;
 }
 
-export interface LoginResponseDto {
-  challengeId: string;
-  maskedEmail: string;
-  expiresInSec: number;
-  resendAfterSec: number;
-}
+/** Errores de POST /auth/login además de INVALID_CREDENTIALS. */
+export type LoginErrorType =
+  | 'ACCOUNT_DISABLED'      // usuario apagado en la web
+  | 'ACCOUNT_OUT_OF_PERIOD' // fuera de su periodo de activación
+  | 'ACCESS_CODE_REQUIRED'  // falta el código de campaña
+  | 'ACCESS_CODE_INVALID'   // el código no es de ninguna campaña publicada
+  | 'NOT_ASSIGNED'          // no está en el equipo de esa campaña
+  | 'OUTSIDE_WINDOW';       // su ventana de acceso no incluye hoy (trae validFrom/validUntil)
 
-export interface VerifyOtpRequestDto {
-  challengeId: string;
-  otp: string;
+/** Ventana en instantes ISO; null = sin límite por ese lado. */
+export interface AccessWindowDto {
+  validFrom: string | null;
+  validUntil: string | null;
 }
 
 export interface UserDto {
@@ -56,10 +64,17 @@ export interface RefreshRequestDto {
   refreshToken: string;
 }
 
-export interface VerifyOtpResponseDto {
+export interface MobileSessionDto {
   accessToken: string;
   refreshToken: string;
   user: UserDto;
+  /**
+   * Hora del servidor al entrar. La app la guarda junto al reloj monotónico del teléfono y
+   * calcula la hora con ella, sin confiar en el reloj que el usuario puede cambiar.
+   */
+  serverTime: string;
+  /** Hasta cuándo puede abrir la app con PIN sin señal. permanent = sin límite. */
+  access: { permanent: boolean; validUntil: string | null };
 }
 
 // 2. SyncRemoteDataSource DTOs (GET /api/mobile/sync/pull?since=...)
@@ -138,6 +153,8 @@ export interface CampaignDto {
   // v2 (aditivos): el APK anterior los ignora.
   startDate?: string;
   endDate?: string;
+  /** Ventana de acceso del usuario a esta campaña; la app la aplica sin señal. */
+  access?: AccessWindowDto;
   activities?: ActivityDto[];
 }
 

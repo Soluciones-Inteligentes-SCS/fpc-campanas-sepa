@@ -42,6 +42,13 @@ export class ApiError extends Error {
 function mensajePorCodigo(status: number, code?: string) {
   if (code === "SEPA_NOT_CONFIGURED" || code === "NOT_CONFIGURED")
     return "La conexión con SEPA no está configurada en este servidor."
+  if (code === "USER_EXISTS") return "Ya hay un usuario con ese correo."
+  if (code === "INVALID_PERIOD")
+    return "Revisa las fechas: el inicio no puede ser posterior al fin."
+  if (code === "FORBIDDEN_ROLE")
+    return "Solo un administrador puede crear o editar administradores."
+  if (code === "INVALID_TEAM")
+    return "Revisa el equipo de campo: hay una ventana de acceso incompleta."
   if (code === "STALE")
     return "SEPA tiene una versión más nueva de esta derivación. Actualiza y vuelve a intentarlo."
   if (status === 401) return "Tu sesión terminó. Vuelve a ingresar."

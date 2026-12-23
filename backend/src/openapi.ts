@@ -17,7 +17,7 @@ export const openApiSpec = {
   ],
   tags: [
     {
-      name: '1. App Móvil — Autenticación OTP (pe.fpc.campanas)',
+      name: '1. App Móvil — Acceso por campaña (pe.fpc.campanas)',
       description:
         'Flujo de login en 2 pasos con desafío OTP (`AuthRemoteDataSource` en `app-debug.apk`). En PostgreSQL utiliza contraseña institucional y OTP por correo.',
     },
@@ -46,24 +46,11 @@ export const openApiSpec = {
         properties: {
           email: { type: 'string', example: 'efarfan@fpc.pe' },
           password: { type: 'string', example: 'sepa2026' },
-        },
-      },
-      LoginResponseDto: {
-        type: 'object',
-        required: ['challengeId', 'maskedEmail', 'expiresInSec', 'resendAfterSec'],
-        properties: {
-          challengeId: { type: 'string', format: 'uuid', example: '8f14e45f-ceea-467f-a8f7-001122334455' },
-          maskedEmail: { type: 'string', example: 'ef•••@fpc.pe' },
-          expiresInSec: { type: 'integer', example: 300 },
-          resendAfterSec: { type: 'integer', example: 30 },
-        },
-      },
-      VerifyOtpRequest: {
-        type: 'object',
-        required: ['challengeId', 'otp'],
-        properties: {
-          challengeId: { type: 'string', example: '8f14e45f-ceea-467f-a8f7-001122334455' },
-          otp: { type: 'string', example: '482910' },
+          accessCode: {
+            type: 'string',
+            example: 'K7M2QX',
+            description: 'Código de la campaña. No lo necesita un usuario con acceso permanente.',
+          },
         },
       },
       UserDto: {
@@ -76,13 +63,31 @@ export const openApiSpec = {
           role: { type: 'string', example: 'PROMOTER' },
         },
       },
-      VerifyOtpResponseDto: {
+      MobileSessionDto: {
         type: 'object',
-        required: ['accessToken', 'refreshToken', 'user'],
+        required: ['accessToken', 'refreshToken', 'user', 'serverTime', 'access'],
         properties: {
           accessToken: { type: 'string', example: 'fpc-access-9d8c7b6a' },
           refreshToken: { type: 'string', example: 'fpc-refresh-1a2b3c4d' },
           user: { $ref: '#/components/schemas/UserDto' },
+          serverTime: {
+            type: 'string',
+            format: 'date-time',
+            description: 'La app calcula la hora con esto y su reloj monotónico, no con el reloj del teléfono.',
+          },
+          access: {
+            type: 'object',
+            required: ['permanent', 'validUntil'],
+            properties: {
+              permanent: { type: 'boolean' },
+              validUntil: {
+                type: 'string',
+                format: 'date-time',
+                nullable: true,
+                description: 'Hasta cuándo abre la app con PIN sin señal. null = sin límite.',
+              },
+            },
+          },
         },
       },
       CostCenterDto: {
@@ -139,6 +144,14 @@ export const openApiSpec = {
             type: 'array',
             items: { type: 'string' },
             example: ['ENC-001'],
+          },
+          access: {
+            type: 'object',
+            description: 'Ventana de acceso del usuario a esta campaña; la app la aplica sin señal.',
+            properties: {
+              validFrom: { type: 'string', format: 'date-time', nullable: true },
+              validUntil: { type: 'string', format: 'date-time', nullable: true },
+            },
           },
         },
       },
@@ -340,8 +353,8 @@ export const openApiSpec = {
   paths: {
     '/api/mobile/auth/login': {
       post: {
-        tags: ['1. App Móvil — Autenticación OTP (pe.fpc.campanas)'],
-        summary: 'Paso 1: Iniciar sesión con correo y contraseña para generar desafío OTP',
+        tags: ['1. App Móvil — Acceso por campaña (pe.fpc.campanas)'],
+        summary: 'Entrar con usuario, contraseña y código de campaña (una vez por teléfono; luego PIN local)',
         requestBody: {
           required: true,
           content: {
@@ -352,74 +365,26 @@ export const openApiSpec = {
         },
         responses: {
           '200': {
-            description: 'Desafío OTP emitido (`LoginResponseDto`)',
+            description: 'Sesión iniciada (`MobileSessionDto`)',
             content: {
               'application/json': {
-                schema: { $ref: '#/components/schemas/LoginResponseDto' },
+                schema: { $ref: '#/components/schemas/MobileSessionDto' },
               },
             },
           },
-          '401': { description: 'Credenciales inválidas (`INVALID_CREDENTIALS`)' },
-        },
-      },
-    },
-    '/api/mobile/auth/verify-otp': {
-      post: {
-        tags: ['1. App Móvil — Autenticación OTP (pe.fpc.campanas)'],
-        summary: 'Paso 2: Verificar código OTP de 6 dígitos (`482910`) y obtener tokens',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: { $ref: '#/components/schemas/VerifyOtpRequest' },
-            },
+          '400': { description: '`ACCESS_CODE_REQUIRED`' },
+          '401': { description: '`INVALID_CREDENTIALS`' },
+          '403': {
+            description:
+              '`ACCOUNT_DISABLED`, `ACCOUNT_OUT_OF_PERIOD`, `ACCESS_CODE_INVALID`, `NOT_ASSIGNED` o `OUTSIDE_WINDOW` (con `validFrom`/`validUntil`)',
           },
-        },
-        responses: {
-          '200': {
-            description: 'Sesión iniciada (`VerifyOtpResponseDto`)',
-            content: {
-              'application/json': {
-                schema: { $ref: '#/components/schemas/VerifyOtpResponseDto' },
-              },
-            },
-          },
-          '400': { description: 'OTP inválido o expirado (`OTP_INVALID` / `OTP_EXPIRED`)' },
-        },
-      },
-    },
-    '/api/mobile/auth/resend-otp': {
-      post: {
-        tags: ['1. App Móvil — Autenticación OTP (pe.fpc.campanas)'],
-        summary: 'Reenviar código OTP para un challengeId activo',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                properties: {
-                  challengeId: { type: 'string' },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '200': {
-            description: 'Nuevo desafío OTP generado',
-            content: {
-              'application/json': {
-                schema: { $ref: '#/components/schemas/LoginResponseDto' },
-              },
-            },
-          },
+          '429': { description: '`TOO_MANY_ATTEMPTS` (con `retryAfterSec`)' },
         },
       },
     },
     '/api/mobile/auth/logout': {
       post: {
-        tags: ['1. App Móvil — Autenticación OTP (pe.fpc.campanas)'],
+        tags: ['1. App Móvil — Acceso por campaña (pe.fpc.campanas)'],
         summary: 'Cerrar sesión del dispositivo móvil',
         responses: {
           '204': { description: 'Sesión cerrada sin contenido' },
@@ -428,8 +393,8 @@ export const openApiSpec = {
     },
     '/api/mobile/auth/refresh': {
       post: {
-        tags: ['1. App Móvil — Autenticación OTP (pe.fpc.campanas)'],
-        summary: 'Renovar la sesión sin OTP (rota el token de renovación)',
+        tags: ['1. App Móvil — Acceso por campaña (pe.fpc.campanas)'],
+        summary: 'Renovar la sesión sin código (rota el token de renovación)',
         requestBody: {
           required: true,
           content: {
@@ -439,7 +404,7 @@ export const openApiSpec = {
           },
         },
         responses: {
-          '200': { description: 'Sesión nueva (`VerifyOtpResponseDto`)' },
+          '200': { description: 'Sesión nueva (`MobileSessionDto`)' },
           '401': { description: '`SESSION_REVOKED`: token vencido, revocado o cuenta desactivada' },
         },
       },

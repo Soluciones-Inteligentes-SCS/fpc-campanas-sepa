@@ -1,22 +1,45 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
-import { LoginResponseDto, VerifyOtpResponseDto } from '../../../shared/mobile-dtos';
-import { otpChallenges, store } from '../repositories/store.repository';
-import { maskEmail } from '../services/campana.service';
+import { MobileSessionDto, RefreshRequestDto } from '../../../shared/mobile-dtos';
+import { saveStore, store } from '../repositories/store.repository';
 import { pool } from '../db/postgres';
-import { sendOtpEmail } from '../services/email.service';
 import {
   verifyPassword,
   signJwtToken,
-  issueOtpCode,
   revokeJwtToken,
   extractTokenFromRequest,
-  getDemoOtpCode,
   verifyJwtToken,
+  checkRateLimitLock,
+  recordFailedLoginAttempt,
+  clearFailedLoginAttempts,
 } from '../services/security.service';
-import { RefreshRequestDto } from '../../../shared/mobile-dtos';
+import {
+  campanasConAcceso,
+  dentro,
+  finDia,
+  integrante,
+  normalizarCodigo,
+  usuarioVigente,
+  ventanaDe,
+  ventanaIso,
+} from '../services/acceso.service';
 
-function sessionFor(user: (typeof store.usuarios)[number]): VerifyOtpResponseDto {
+type Usuario = (typeof store.usuarios)[number];
+
+/**
+ * Hasta cuándo abre la app con PIN: el fin de la ventana más larga entre sus campañas abiertas,
+ * acotado por el fin de su periodo de activación.
+ */
+function accesoDe(user: Usuario): MobileSessionDto['access'] {
+  const ventanas = user.accesoPermanente
+    ? [{ hasta: null }]
+    : campanasConAcceso(store.campanas, user).map((x) => x.ventana);
+  const campanas = ventanas.some((v) => !v.hasta) ? null : (ventanas.map((v) => v.hasta!).sort().pop() ?? null);
+  const tope = [campanas, user.vigenciaHasta ?? null].filter((x): x is string => !!x).sort()[0];
+  return { permanent: !!user.accesoPermanente, validUntil: tope ? finDia(tope) : null };
+}
+
+function sessionFor(user: Usuario): MobileSessionDto {
   return {
     accessToken: pool
       ? signJwtToken({ ...user, rol: 'Promotor' }, true).token
@@ -25,81 +48,55 @@ function sessionFor(user: (typeof store.usuarios)[number]): VerifyOtpResponseDto
       ? signJwtToken({ ...user, rol: 'Promotor' }, true, true).token
       : `fpc-refresh-${crypto.randomUUID()}`,
     user: { id: user.id, name: user.nombre, email: user.email, role: 'PROMOTER' },
+    serverTime: new Date().toISOString(),
+    access: accesoDe(user),
   };
 }
 
-async function challenge(user: (typeof store.usuarios)[number], res: Response) {
-  const challengeId = crypto.randomUUID();
-  const otp = issueOtpCode();
-  if (
-    !getDemoOtpCode() &&
-    !(await sendOtpEmail({ to: user.email, nombre: user.nombre, otpCode: otp, purpose: 'LOGIN_2FA' }))
-      .sent
-  ) {
-    return res.status(503).json({ error: 'SMTP_UNAVAILABLE' });
-  }
-  otpChallenges.set(challengeId, {
-    email: user.email,
-    otp,
-    expiresAt: Date.now() + 300000,
-    userId: user.id,
-    attempts: 0,
-  });
-  const result: LoginResponseDto = {
-    challengeId,
-    maskedEmail: maskEmail(user.email),
-    expiresInSec: 300,
-    resendAfterSec: 30,
-  };
-  return res.json(result);
-}
+/**
+ * POST /api/mobile/auth/login — usuario, contraseña y código de la campaña. Sin correo: el
+ * promotor entra una vez con señal antes de viajar y luego abre la app con su PIN.
+ */
+export function mobileLogin(req: Request, res: Response) {
+  const { email, password, accessCode } = (req.body ?? {}) as Record<string, unknown>;
+  const id = String(email ?? '')
+    .trim()
+    .toLowerCase();
+  const key = 'mobile:' + id;
+  const lock = checkRateLimitLock(key);
+  if (lock.locked) return res.status(429).json({ error: 'TOO_MANY_ATTEMPTS', retryAfterSec: lock.remainingSeconds });
 
-export async function mobileLogin(req: Request, res: Response) {
-  const { email, password } = req.body;
-  const user = store.usuarios.find(
-    (u) =>
-      u.activo && [u.email, u.username].some((x) => x.toLowerCase() === String(email).toLowerCase()),
-  );
-  if (
-    !user ||
-    typeof password !== 'string' ||
-    !(pool ? verifyPassword(password, user.passwordHash) : ['sepa2026', '123456'].includes(password))
-  )
+  const user = store.usuarios.find((u) => [u.email, u.username].some((x) => x.toLowerCase() === id));
+  const okPassword =
+    !!user &&
+    typeof password === 'string' &&
+    (pool ? verifyPassword(password, user.passwordHash) : ['sepa2026', '123456'].includes(password));
+  if (!user || !okPassword) {
+    recordFailedLoginAttempt(key);
     return res.status(401).json({ error: 'INVALID_CREDENTIALS' });
-  return challenge(user, res);
-}
-
-export function mobileVerifyOtp(req: Request, res: Response) {
-  const { challengeId, otp } = req.body as { challengeId?: string; otp?: string };
-  const challenge = challengeId ? otpChallenges.get(challengeId) : undefined;
-
-  if (!challenge) {
-    return res.status(400).json({ error: 'OTP_EXPIRED' });
   }
-  if (Date.now() > challenge.expiresAt) {
-    otpChallenges.delete(challengeId!);
-    return res.status(400).json({ error: 'OTP_EXPIRED' });
-  }
-  if (otp !== challenge.otp) {
-    if (++challenge.attempts >= 5) otpChallenges.delete(challengeId!);
-    return res.status(400).json({ error: 'OTP_INVALID' });
+  if (!user.activo) return res.status(403).json({ error: 'ACCOUNT_DISABLED' });
+  if (!usuarioVigente(user)) return res.status(403).json({ error: 'ACCOUNT_OUT_OF_PERIOD' });
+
+  if (!user.accesoPermanente) {
+    const code = normalizarCodigo(accessCode);
+    if (!code) return res.status(400).json({ error: 'ACCESS_CODE_REQUIRED' });
+    const c = store.campanas.find((x) => x.visibleApp && x.estado === 'Activa' && x.codigoAcceso === code);
+    if (!c) {
+      // Un código equivocado cuenta como intento fallido: frena que se prueben códigos.
+      recordFailedLoginAttempt(key);
+      return res.status(403).json({ error: 'ACCESS_CODE_INVALID' });
+    }
+    const a = integrante(c, user.id);
+    if (!a) return res.status(403).json({ error: 'NOT_ASSIGNED', campaignName: c.nombre });
+    const v = ventanaDe(c, a);
+    if (!dentro(v)) return res.status(403).json({ error: 'OUTSIDE_WINDOW', campaignName: c.nombre, ...ventanaIso(v) });
   }
 
-  const user = store.usuarios.find((u) => u.id === challenge.userId);
-  if (!user?.activo) return res.status(403).json({ error: 'ACCOUNT_DISABLED' });
-  otpChallenges.delete(challengeId!);
-
+  clearFailedLoginAttempts(key);
+  user.ultimoAcceso = new Date().toISOString();
+  saveStore();
   return res.json(sessionFor(user));
-}
-
-export function mobileResendOtp(req: Request, res: Response) {
-  const { challengeId } = req.body as { challengeId?: string };
-  const existing = challengeId ? otpChallenges.get(challengeId) : undefined;
-  const user = store.usuarios.find((u) => u.activo && u.id === existing?.userId);
-  if (!existing || !user || existing.expiresAt < Date.now())
-    return res.status(400).json({ error: 'OTP_EXPIRED' });
-  otpChallenges.delete(challengeId!);
-  return challenge(user, res);
 }
 
 export function mobileLogout(req: Request, res: Response) {
@@ -110,8 +107,9 @@ export function mobileLogout(req: Request, res: Response) {
 }
 
 /**
- * POST /api/mobile/auth/refresh — renueva la sesión sin OTP. Rota el token de renovación:
- * el anterior queda revocado. Una cuenta desactivada en la web ya no puede renovar.
+ * POST /api/mobile/auth/refresh — renueva la sesión sin código. Rota el token de renovación.
+ * Sigue funcionando después de cerrar la ventana para que la app suba lo que registró sin
+ * señal; lo que la app puede abrir lo dicen `access` y las campañas de /sync/pull.
  */
 export function mobileRefresh(req: Request, res: Response) {
   const { refreshToken } = (req.body ?? {}) as Partial<RefreshRequestDto>;
@@ -125,7 +123,9 @@ export function mobileRefresh(req: Request, res: Response) {
   const payload = verifyJwtToken(refreshToken);
   if (!payload?.refresh || !payload.mobile) return res.status(401).json({ error: 'SESSION_REVOKED' });
   const user = store.usuarios.find((u) => u.id === payload.sub);
-  if (!user?.activo) return res.status(401).json({ error: 'SESSION_REVOKED' });
+  if (!usuarioVigente(user)) return res.status(401).json({ error: 'SESSION_REVOKED' });
+  if (!user.accesoPermanente && !store.campanas.some((c) => integrante(c, user.id)))
+    return res.status(401).json({ error: 'SESSION_REVOKED' });
   revokeJwtToken(refreshToken);
   return res.json(sessionFor(user));
 }

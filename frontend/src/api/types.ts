@@ -23,6 +23,22 @@ export interface Usuario {
   activo: boolean
   ultimoAcceso?: string | null
   estadoCuenta?: "ACTIVA" | "PENDIENTE_ACTIVACION"
+  /** Periodo de activación, días YYYY-MM-DD inclusive. */
+  vigenciaDesde?: string | null
+  vigenciaHasta?: string | null
+  /** Entra a la app sin código y ve todas las campañas publicadas. */
+  accesoPermanente?: boolean
+}
+
+export type ModoAcceso = "CAMPANA" | "MARGEN" | "RANGO" | "SIN_LIMITE"
+
+/** Integrante del equipo de campo y su ventana de acceso a la app. */
+export interface AccesoCampana {
+  usuarioId: string
+  modo: ModoAcceso
+  margenDias?: number
+  desde?: string | null
+  hasta?: string | null
 }
 
 export interface TipoCampana {
@@ -121,6 +137,9 @@ export interface Campana {
   consentimiento: boolean
   resultados: boolean
   actividades: Actividad[]
+  /** Código que el equipo ingresa una vez en la app, con señal. */
+  codigoAcceso?: string
+  equipo?: AccesoCampana[]
 }
 
 /** Estado de la derivación según SEPA (resumen o recibo). */
@@ -185,6 +204,8 @@ export interface Participante {
   consentDecidedAt: string | null
   transcription: string | null
   sepaStatus: "NOT_ELIGIBLE" | "PENDING_SEND" | "SENT" | "ENROLLED" | "REJECTED"
+  /** Ficha hecha fuera de la ventana del promotor o con el reloj del teléfono adelantado. */
+  accessFlag?: "OUTSIDE_WINDOW" | "CLOCK_AHEAD" | null
   origen: "APP_MOVIL" | "WEB_MANUAL" | "IMPORTACION_EXCEL"
   createdAt: string
   updatedAt: string

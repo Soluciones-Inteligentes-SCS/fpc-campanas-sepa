@@ -24,8 +24,22 @@ export interface ActivityModel {
   resultados: boolean;
 }
 
+/** Integrante del equipo de campo y su ventana de acceso a la app. */
+export interface AccesoCampana {
+  usuarioId: string;
+  /** CAMPANA: fechas de la campaña · MARGEN: ± margenDias · RANGO: desde/hasta · SIN_LIMITE */
+  modo: 'CAMPANA' | 'MARGEN' | 'RANGO' | 'SIN_LIMITE';
+  margenDias?: number;
+  desde?: string | null;
+  hasta?: string | null;
+}
+
 export interface WebCampaignModel {
   id: string;
+  /** Código que el promotor ingresa una vez, con señal, para abrir la campaña en su teléfono. */
+  codigoAcceso?: string;
+  /** Equipo de campo asignado. */
+  equipo?: AccesoCampana[];
   nombre: string;
   tipo: string;
   cecoCodigo: string;
@@ -99,6 +113,8 @@ export interface UnifiedBeneficiaryRecord {
   audioDurationMs: number | null;
   transcription: string | null;
   sepaStatus: 'NOT_ELIGIBLE' | 'PENDING_SEND' | 'SENT' | 'ENROLLED' | 'REJECTED';
+  /** Ficha creada fuera de la ventana de acceso del promotor o con el reloj del teléfono adelantado. */
+  accessFlag?: 'OUTSIDE_WINDOW' | 'CLOCK_AHEAD' | null;
   origen: 'APP_MOVIL' | 'WEB_MANUAL' | 'IMPORTACION_EXCEL';
   createdAt: string;
   updatedAt: string;
@@ -118,6 +134,11 @@ export interface StoreState {
     estadoCuenta?: 'ACTIVA' | 'PENDIENTE_ACTIVACION';
     setupTokenHash?: string | null;
     setupTokenExpiresAt?: number | null;
+    /** Periodo de activación (días de Lima, inclusive). Fuera de él la cuenta no entra. */
+    vigenciaDesde?: string | null;
+    vigenciaHasta?: string | null;
+    /** Entra a la app sin código de campaña y ve todas las campañas publicadas. */
+    accesoPermanente?: boolean;
   }[];
   auditoriaAccesos?: {
     id: string;
