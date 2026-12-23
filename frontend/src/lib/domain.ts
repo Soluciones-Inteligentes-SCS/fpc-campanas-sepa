@@ -227,7 +227,8 @@ export const puedeOperar = (rol?: Rol) =>
   rol === "Coordinador" || rol === "Administrador"
 export const puedeEditarConfig = (rol?: Rol) => rol === "Administrador"
 
-export function inicioDe(rol?: Rol) {
+export function inicioDe(rol: Rol) {
+  if (rol === "Promotor") return "/ingresar"
   if (rol === "Administrador") return "/admin/usuarios"
   if (rol === "Jefatura") return "/indicadores"
   return "/pendientes"

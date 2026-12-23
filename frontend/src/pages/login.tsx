@@ -32,14 +32,17 @@ export default function LoginPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
 
-  if (sesion && paso.id !== "activar")
+  const soloApp = sesion?.rol === "Promotor" && paso.id !== "activar"
+  if (sesion && !soloApp && paso.id !== "activar")
     return (
       <Navigate to={params.get("volver") || inicioDe(sesion.rol)} replace />
     )
 
   function entrar(u: Sesion) {
+    setPaso({ id: "credenciales" })
     qc.setQueryData(["sesion"], u)
-    navigate(params.get("volver") || inicioDe(u.rol), { replace: true })
+    const volver = u.rol === "Promotor" ? null : params.get("volver")
+    navigate(volver || inicioDe(u.rol), { replace: true })
   }
 
   return (
@@ -53,34 +56,40 @@ export default function LoginPage() {
           height={48}
         />
         <div className="rounded-[24px] border border-zinc-200 bg-white p-6 sm:p-7">
-          {paso.id === "credenciales" && (
-            <Credenciales
-              onCodigo={(p) => setPaso(p)}
-              onEntrar={entrar}
-              onOlvido={() => setPaso({ id: "olvido" })}
-            />
-          )}
-          {paso.id === "codigo" && (
-            <Codigo
-              paso={paso}
-              onEntrar={entrar}
-              onVolver={() => setPaso({ id: "credenciales" })}
-            />
-          )}
-          {paso.id === "olvido" && (
-            <Olvido
-              onCodigo={(p) => setPaso(p)}
-              onVolver={() => setPaso({ id: "credenciales" })}
-            />
-          )}
-          {paso.id === "restablecer" && (
-            <Restablecer
-              paso={paso}
-              onListo={() => setPaso({ id: "credenciales" })}
-            />
-          )}
-          {paso.id === "activar" && (
-            <Activar setup={paso.setup} onEntrar={entrar} />
+          {soloApp ? (
+            <AccesoMovil />
+          ) : (
+            <>
+              {paso.id === "credenciales" && (
+                <Credenciales
+                  onCodigo={(p) => setPaso(p)}
+                  onEntrar={entrar}
+                  onOlvido={() => setPaso({ id: "olvido" })}
+                />
+              )}
+              {paso.id === "codigo" && (
+                <Codigo
+                  paso={paso}
+                  onEntrar={entrar}
+                  onVolver={() => setPaso({ id: "credenciales" })}
+                />
+              )}
+              {paso.id === "olvido" && (
+                <Olvido
+                  onCodigo={(p) => setPaso(p)}
+                  onVolver={() => setPaso({ id: "credenciales" })}
+                />
+              )}
+              {paso.id === "restablecer" && (
+                <Restablecer
+                  paso={paso}
+                  onListo={() => setPaso({ id: "credenciales" })}
+                />
+              )}
+              {paso.id === "activar" && (
+                <Activar setup={paso.setup} onEntrar={entrar} />
+              )}
+            </>
           )}
         </div>
         <p className="mt-6 text-center text-[13px] text-zinc-500">
@@ -88,6 +97,46 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  )
+}
+
+function AccesoMovil() {
+  const qc = useQueryClient()
+  const [saliendo, setSaliendo] = useState(false)
+  const [error, setError] = useState("")
+
+  async function cambiarCuenta() {
+    setSaliendo(true)
+    try {
+      await auth.salir()
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "sesion" })
+      qc.setQueryData(["sesion"], null)
+    } catch (e) {
+      setError(mensaje(e))
+      setSaliendo(false)
+    }
+  }
+
+  return (
+    <>
+      <Titulo sub="Tu cuenta de promotor se usa en la app Campañas FPC para Android. Para entrar al portal web, usa una cuenta de coordinación, jefatura o administración.">
+        Usa la app de Campañas FPC
+      </Titulo>
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <Button
+        variant="dark"
+        size="md"
+        className="w-full"
+        disabled={saliendo}
+        onClick={cambiarCuenta}
+      >
+        {saliendo ? "Cerrando sesión…" : "Cambiar de cuenta"}
+      </Button>
+    </>
   )
 }
 
