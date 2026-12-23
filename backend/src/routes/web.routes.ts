@@ -6,6 +6,7 @@ import {
   createCampana,
   getEstablecimientos,
   getWebBootstrap,
+  regenerarCodigo,
   updateCampana,
 } from '../controllers/campanas.controller';
 import {
@@ -23,6 +24,7 @@ import {
   toggleTamizaje,
   toggleTipoCampana,
   toggleUsuario,
+  updateUsuario,
 } from '../controllers/catalogos.controller';
 import {
   webChangePassword,
@@ -57,6 +59,7 @@ webRouter.get('/bootstrap', requireWebAuth(), scoped(getWebBootstrap));
 webRouter.get('/establecimientos', requireWebAuth(), scoped(getEstablecimientos));
 webRouter.post('/campanas', requireWebAuth(), scoped(createCampana));
 webRouter.put('/campanas/:id', requireWebAuth(), scoped(updateCampana));
+webRouter.post('/campanas/:id/codigo', requireWebAuth(['Administrador', 'Coordinador']), scoped(regenerarCodigo));
 
 // 2. Padrón de Beneficiarios y Derivación al Programa SEPA
 webRouter.put('/beneficiarios/:clientId', requireWebAuth(['Administrador','Coordinador']), scoped(updateBeneficiario));
@@ -70,6 +73,7 @@ webRouter.post('/sepa/:id/:action', requireWebAuth(), scoped(manage));
 // 3. Catálogos de Mantenimiento
 webRouter.post('/catalogos/usuarios', requireWebAuth(['Administrador', 'Coordinador']), scoped(createUsuario));
 webRouter.post('/catalogos/usuarios/:id/invite', requireWebAuth(['Administrador', 'Coordinador']), scoped(regenerateUsuarioInvite));
+webRouter.put('/catalogos/usuarios/:id', requireWebAuth(['Administrador', 'Coordinador']), scoped(updateUsuario));
 webRouter.patch('/catalogos/usuarios/:id', requireWebAuth(['Administrador', 'Coordinador']), scoped(toggleUsuario));
 webRouter.post('/catalogos/tipos-campana', requireWebAuth(), scoped(createTipoCampana));
 webRouter.patch('/catalogos/tipos-campana/:id', requireWebAuth(), scoped(toggleTipoCampana));

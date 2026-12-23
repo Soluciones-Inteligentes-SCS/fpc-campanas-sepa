@@ -3,13 +3,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { transaction, persistRecord, pool } from './postgres';
 import type { StoreState } from '../seed-data';
+import { normalizarAccesos } from '../services/acceso.service';
 
 async function migrate() {
   await transaction(async (db) => {
     await db.query('SELECT pg_advisory_xact_lock(81237435)');
     for (const file of ['001.sql', '002.sql'])
       await db.query(readFileSync(join(__dirname, file), 'utf8'));
-    if ((await db.query('SELECT 1 FROM campanas.portal')).rowCount) return;
+    const actual = (await db.query('SELECT data FROM campanas.portal FOR UPDATE')).rows[0]?.data;
+    if (actual) {
+      // Código y equipo de campo para campañas creadas antes del acceso por campaña.
+      if (normalizarAccesos(actual)) await db.query('UPDATE campanas.portal SET data=$1', [actual]);
+      return;
+    }
     if (process.env.NODE_ENV === 'production' && !process.env.FPC_IMPORT_FILE)
       throw Error('Indique FPC_IMPORT_FILE con una copia verificada de producción');
     const file =
@@ -22,6 +28,7 @@ async function migrate() {
       new Set(records.map((r) => r.clientId)).size !== records.length
     )
       throw Error('Origen inválido');
+    normalizarAccesos(portal);
     await db.query('INSERT INTO campanas.portal(data) VALUES($1)', [portal]);
     for (const r of records.reverse()) {
       // La existencia de una firma histórica requiere conciliación antes de emitir constancia.

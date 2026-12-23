@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react"
 import type {
+  AccesoCampana,
   Actividad,
   Bootstrap,
   Campana,
@@ -26,6 +27,7 @@ import { Card } from "@/components/ds/card"
 import { Field, SelectField, TextInput } from "@/components/ds/form"
 import { InlineAlert } from "@/components/ds/inline-alert"
 import { AgregarPrueba } from "@/components/agregar-prueba"
+import { EquipoCampo } from "@/components/equipo-campo"
 import {
   EstablecimientoPicker,
   type Lugar,
@@ -38,7 +40,7 @@ import {
 } from "@/components/page"
 import { useDatos, useRefrescar } from "@/hooks/use-datos"
 import { useCambiosSinGuardar } from "@/hooks/use-guard"
-import { FICHA } from "@/lib/domain"
+import { FICHA, errorAcceso } from "@/lib/domain"
 import { aFecha, diasEntre, fechaCorta, iso, plural } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -60,6 +62,7 @@ type Form = {
   inicio: string
   fin: string
   dias: Dia[]
+  equipo: AccesoCampana[]
 }
 
 const vacio: Form = {
@@ -72,6 +75,7 @@ const vacio: Form = {
   inicio: "",
   fin: "",
   dias: [],
+  equipo: [],
 }
 let claves = 0
 const nuevoDia = (fecha = "", lugar: Lugar | null = null): Dia => ({
@@ -116,6 +120,12 @@ function desdeCampana(c: Campana, copia: boolean): Form {
     ),
     encuestas: [...c.surveyIds],
     lugar: lugarDe(c),
+    // Al copiar, las fechas a elegir no aplican: pasan a las fechas de la campaña.
+    equipo: (c.equipo ?? []).map((a) =>
+      copia && a.modo === "RANGO"
+        ? { usuarioId: a.usuarioId, modo: "CAMPANA" }
+        : a,
+    ),
     inicio: copia ? "" : c.fechaInicio,
     fin: copia ? "" : c.fechaFin,
     dias: [...c.actividades]
@@ -157,6 +167,10 @@ function validar(f: Form, caravana: boolean): Errores {
     else if (f.inicio && f.fin < f.inicio)
       e.fin = "El fin no puede ser antes del inicio"
   }
+  f.equipo.forEach((a, i) => {
+    const m = errorAcceso(a)
+    if (m) e[`eq${i}`] = m
+  })
   if (f.tipo && caravana) {
     if (!f.dias.length) e.dias = "Agrega al menos un día"
     const total = ofrecidos(f).length
@@ -322,6 +336,7 @@ function Formulario({
         fechaInicio: caravana ? (dias[0]?.fecha ?? "") : f.inicio,
         fechaFin: caravana ? (dias.at(-1)?.fecha ?? "") : f.fin,
         actividades,
+        equipo: f.equipo,
         registroBeneficiarios: true,
         consentimiento: tamizaje,
         resultados: tamizaje,
@@ -402,6 +417,11 @@ function Formulario({
           ["lugar", "inicio", "fin", "dias"].includes(k) || k.startsWith("d"),
       ),
     },
+    {
+      id: "equipo",
+      titulo: "Equipo de campo",
+      claves: Object.keys(errores).filter((k) => k.startsWith("eq")),
+    },
   ].map((s) => {
     const faltan =
       s.id === "lugar" && !f.tipo ? null : s.claves.filter((k) => errores[k])
@@ -410,9 +430,11 @@ function Formulario({
         ? !f.tipo && !f.nombre && !f.ceco
         : s.id === "ofrece"
           ? todos.length === 0
-          : caravana
-            ? f.dias.every((x) => !x.fecha && !x.lugar)
-            : !f.lugar && !f.inicio && !f.fin
+          : s.id === "equipo"
+            ? f.equipo.length === 0
+            : caravana
+              ? f.dias.every((x) => !x.fecha && !x.lugar)
+              : !f.lugar && !f.inicio && !f.fin
     return { ...s, faltan, vacia }
   })
   const totalFaltan = Object.keys(errores).length
@@ -960,6 +982,29 @@ function Formulario({
               </Card>
             </div>
           )}
+
+          {/* 4. Equipo de campo */}
+          <EquipoCampo
+            equipo={f.equipo}
+            usuarios={d.store.usuarios}
+            fechas={{
+              fechaInicio: caravana
+                ? ([...f.dias]
+                    .map((x) => x.fecha)
+                    .filter(Boolean)
+                    .sort()[0] ?? "")
+                : f.inicio,
+              fechaFin: caravana
+                ? ([...f.dias]
+                    .map((x) => x.fecha)
+                    .filter(Boolean)
+                    .sort()
+                    .at(-1) ?? "")
+                : f.fin,
+            }}
+            onChange={(equipo) => cambiar({ equipo })}
+            error={intento}
+          />
         </form>
 
         {/* Resumen fijo al costado: estado de cada sección y las acciones. */}
@@ -975,13 +1020,17 @@ function Formulario({
             <ol className="space-y-1">
               {secciones.map((s) => {
                 const estado =
-                  s.faltan === null
-                    ? "Depende del tipo"
-                    : s.vacia && !intento
-                      ? "Sin empezar"
-                      : s.faltan.length
-                        ? `Falta ${errores[s.faltan[0]].replace(/^(Escribe|Elige|Agrega) (el |la |al menos )?/i, "").toLowerCase()}`
-                        : "Completa"
+                  s.id === "equipo" && s.vacia
+                    ? "Opcional · sin asignar"
+                    : s.id === "equipo" && !s.faltan?.length
+                      ? plural(f.equipo.length, "persona", "personas")
+                      : s.faltan === null
+                        ? "Depende del tipo"
+                        : s.vacia && !intento
+                          ? "Sin empezar"
+                          : s.faltan.length
+                            ? `Falta ${errores[s.faltan[0]].replace(/^(Escribe|Elige|Agrega) (el |la |al menos )?/i, "").toLowerCase()}`
+                            : "Completa"
                 const completa =
                   s.faltan !== null && !s.vacia && !s.faltan.length
                 const mal = intento && !!s.faltan?.length

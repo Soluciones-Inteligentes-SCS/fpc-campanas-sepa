@@ -102,6 +102,11 @@ export const campanas = {
       method: "PUT",
       body: c,
     }),
+  regenerarCodigo: (id: string) =>
+    api<{ codigoAcceso: string }>(
+      `/campanas/${encodeURIComponent(id)}/codigo`,
+      { method: "POST" },
+    ),
 }
 
 export type FilaImportacion = {
@@ -153,6 +158,9 @@ export const catalogos = {
     email: string
     username: string
     rol: string
+    vigenciaDesde?: string | null
+    vigenciaHasta?: string | null
+    accesoPermanente?: boolean
   }) =>
     api<Usuario & { setupToken: string; emailSent: boolean }>(
       "/catalogos/usuarios",
@@ -163,6 +171,18 @@ export const catalogos = {
       `/catalogos/usuarios/${id}/invite`,
       { method: "POST" },
     ),
+  editarUsuario: (
+    id: string,
+    u: Pick<
+      Usuario,
+      | "nombre"
+      | "email"
+      | "rol"
+      | "vigenciaDesde"
+      | "vigenciaHasta"
+      | "accesoPermanente"
+    >,
+  ) => api<Usuario>(`/catalogos/usuarios/${id}`, { method: "PUT", body: u }),
   activarUsuario: (id: string, activo: boolean) =>
     api<Usuario>(`/catalogos/usuarios/${id}`, {
       method: "PATCH",

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { initialSeedState, StoreState } from '../seed-data';
 import { hashPassword } from '../services/security.service';
+import { normalizarAccesos, usuarioVigente } from '../services/acceso.service';
 
 const DATA_DIR = process.env.FPC_DATA_DIR || path.join(__dirname, '..', '..', 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
@@ -65,6 +66,7 @@ function sanitizeStore(state: StoreState): StoreState {
   if (!state.auditoriaAccesos) {
     state.auditoriaAccesos = [];
   }
+  normalizarAccesos(state);
   return state;
 }
 
@@ -132,7 +134,7 @@ export function scoped(handler: RequestHandler): RequestHandler {
           user &&
           !portal.usuarios.some(
             (u: StoreState['usuarios'][number]) =>
-              u.id === user.sub && u.activo && (user.mobile || user.rol === u.rol),
+              u.id === user.sub && usuarioVigente(u) && (user.mobile || user.rol === u.rol),
           )
         ) {
           res.status(403).json({ error: 'ACCOUNT_DISABLED' });

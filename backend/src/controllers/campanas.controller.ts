@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { WebCampaignModel } from '../seed-data';
 import { mapCatalog, normGeo, saveStore, store } from '../repositories/store.repository';
 import { consolidateCaravanaActivities, inferFormType } from '../services/campana.service';
+import { generarCodigo, limpiarEquipo } from '../services/acceso.service';
 
 export async function getWebBootstrap(_req: Request, res: Response) {
   const totalCampanas = store.campanas.length;
@@ -81,6 +82,8 @@ export function getEstablecimientos(req: Request, res: Response) {
 
 export function createCampana(req: Request, res: Response) {
   const body = req.body as Partial<WebCampaignModel>;
+  const equipo = body.equipo === undefined ? [] : limpiarEquipo(body.equipo, store.usuarios);
+  if (!equipo) return res.status(400).json({ error: 'INVALID_TEAM' });
   const nextNum = store.campanas.length + 17;
   const newId = body.id || `CAM-${String(nextNum).padStart(3, '0')}`;
 
@@ -134,6 +137,8 @@ export function createCampana(req: Request, res: Response) {
     consentimiento: defaults.consentimiento,
     resultados: defaults.resultados,
     actividades,
+    codigoAcceso: generarCodigo(store.campanas),
+    equipo,
   };
 
   store.campanas.unshift(nueva);
@@ -150,6 +155,8 @@ export function updateCampana(req: Request, res: Response) {
 
   const body = req.body as Partial<WebCampaignModel>;
   const current = store.campanas[idx];
+  const equipo = body.equipo === undefined ? current.equipo ?? [] : limpiarEquipo(body.equipo, store.usuarios);
+  if (!equipo) return res.status(400).json({ error: 'INVALID_TEAM' });
   const ceco =
     store.cecos.find((c) => c.codigo === (body.cecoCodigo || current.cecoCodigo)) ||
     store.cecos[0];
@@ -199,9 +206,21 @@ export function updateCampana(req: Request, res: Response) {
     consentimiento: defaults.consentimiento,
     resultados: defaults.resultados,
     actividades,
+    // El código solo cambia con «Generar código nuevo».
+    codigoAcceso: current.codigoAcceso,
+    equipo,
   };
 
   store.campanas[idx] = updated;
   saveStore();
   return res.json(updated);
+}
+
+/** POST /campanas/:id/codigo — código nuevo si el anterior circuló de más. Las sesiones ya abiertas siguen. */
+export function regenerarCodigo(req: Request, res: Response) {
+  const c = store.campanas.find((x) => x.id === req.params.id);
+  if (!c) return res.status(404).json({ error: 'CAMPANA_NOT_FOUND' });
+  c.codigoAcceso = generarCodigo(store.campanas);
+  saveStore();
+  return res.json({ codigoAcceso: c.codigoAcceso });
 }

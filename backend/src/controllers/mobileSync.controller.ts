@@ -11,6 +11,7 @@ import {
 import { UnifiedBeneficiaryRecord } from '../seed-data';
 import { saveStore, store } from '../repositories/store.repository';
 import { projectToMobileCampaignDto } from '../services/campana.service';
+import { alertaAcceso, campanasConAcceso, puedeEscribir, ventanaIso } from '../services/acceso.service';
 import {
   PatchError,
   SECTIONS,
@@ -31,14 +32,36 @@ import type {
 
 const actorOf = (req: Request) => ((req as any).authUser?.sub as string | undefined) ?? null;
 
-/** Campañas que la app ve: publicadas y activas. */
-const mobileCampaignIds = () =>
-  new Set(store.campanas.filter((c) => c.visibleApp && c.estado === 'Activa').map((c) => c.id));
+const userOf = (req: Request) => {
+  const id = actorOf(req);
+  return id ? store.usuarios.find((u) => u.id === id) : undefined;
+};
 
-export async function mobileSyncPull(_req: Request, res: Response) {
-  const activeMobileCampaigns: CampaignDto[] = store.campanas
-    .filter((c) => c.visibleApp && c.estado === 'Activa')
-    .map(projectToMobileCampaignDto);
+/**
+ * Campañas que el promotor ve ahora: publicadas, en su equipo y con su ventana abierta.
+ * Sin sesión (modo demo sin base de datos) ve todas las publicadas.
+ */
+function campaignsFor(req: Request) {
+  const user = userOf(req);
+  if (!actorOf(req))
+    return store.campanas
+      .filter((c) => c.visibleApp && c.estado === 'Activa')
+      .map((campana) => ({ campana, ventana: { desde: null, hasta: null } }));
+  return user ? campanasConAcceso(store.campanas, user) : [];
+}
+const mobileCampaignIds = (req: Request) => new Set(campaignsFor(req).map((x) => x.campana.id));
+
+/** Puede subir fichas de la campaña aunque su ventana ya haya cerrado. */
+const canWrite = (req: Request, campaignId: string) => {
+  const c = store.campanas.find((x) => x.id === campaignId);
+  return !actorOf(req) ? !!c : puedeEscribir(c, userOf(req));
+};
+
+export async function mobileSyncPull(req: Request, res: Response) {
+  const activeMobileCampaigns: CampaignDto[] = campaignsFor(req).map(({ campana, ventana }) => ({
+    ...projectToMobileCampaignDto(campana),
+    access: ventanaIso(ventana),
+  }));
 
   const activeCancerTypes = store.cancerTypes
     .filter((ct) => ct.activo)
@@ -145,6 +168,7 @@ export async function mobilePutRecord(req: Request, res: Response) {
   ) {
     return res.status(400).json({ error: 'INVALID_RECORD' });
   }
+  if (!canWrite(req, dto.campaignId)) return res.status(403).json({ error: 'CAMPAIGN_NOT_IN_APP' });
   const values = Object.values(examResults);
   const result = values.includes('POSITIVE')
     ? 'POSITIVE'
@@ -210,6 +234,10 @@ export async function mobilePutRecord(req: Request, res: Response) {
     updatedAt: dto.updatedAt || new Date().toISOString(),
   };
 
+  // La sede ve las fichas hechas fuera de la ventana del promotor o con el reloj adelantado.
+  const author = userOf(req);
+  const campaign = store.campanas.find((c) => c.id === unified.campaignId);
+  if (!existing && author && campaign) unified.accessFlag = alertaAcceso(campaign, author, unified.createdAt);
   delete unified.evidenceId;
   stampOrigins(unified, existing?.examResults ?? {}, 'FIELD');
   trackFullSave(existing, unified, actorOf(req));
@@ -234,6 +262,7 @@ export function mobilePutSignature(req: Request, res: Response) {
   if (!record) {
     return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
   }
+  if (!canWrite(req, record.campaignId)) return res.status(403).json({ error: 'CAMPAIGN_NOT_IN_APP' });
 
   if (
     !attach(
@@ -255,6 +284,7 @@ export function mobilePutAudio(req: Request, res: Response) {
   if (!record) {
     return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
   }
+  if (!canWrite(req, record.campaignId)) return res.status(403).json({ error: 'CAMPAIGN_NOT_IN_APP' });
 
   if (Buffer.isBuffer(req.body)) {
     record.audioBase64 = req.body.toString('base64');
@@ -279,6 +309,7 @@ export async function mobileSepaReferral(req: Request, res: Response) {
   if (!record) {
     return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
   }
+  if (!canWrite(req, record.campaignId)) return res.status(403).json({ error: 'CAMPAIGN_NOT_IN_APP' });
   if (!eligible(record.screeningResult) || !record.evidenceId) {
     return res.status(422).json({ error: 'NOT_READY' });
   }
@@ -291,7 +322,7 @@ export async function mobileSepaReferral(req: Request, res: Response) {
 
 /** GET /api/mobile/participants — padrón de las campañas publicadas, sin firmas ni audios. */
 export async function mobileParticipants(req: Request, res: Response) {
-  const ids = mobileCampaignIds();
+  const ids = mobileCampaignIds(req);
   const wanted =
     typeof req.query.campaignIds === 'string' && req.query.campaignIds
       ? new Set(req.query.campaignIds.split(','))
@@ -320,8 +351,7 @@ export async function mobilePatchRecord(req: Request, res: Response) {
   const idx = store.records.findIndex((r) => r.clientId === req.params.clientId);
   if (idx < 0) return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
   const current = store.records[idx];
-  if (!mobileCampaignIds().has(current.campaignId))
-    return res.status(403).json({ error: 'CAMPAIGN_NOT_IN_APP' });
+  if (!canWrite(req, current.campaignId)) return res.status(403).json({ error: 'CAMPAIGN_NOT_IN_APP' });
   const row = (await projection()).find((r) => r.clientId === current.clientId)!;
   const version = current.sectionVersions?.[section] ?? 0;
   if (body.baseVersion !== version)
