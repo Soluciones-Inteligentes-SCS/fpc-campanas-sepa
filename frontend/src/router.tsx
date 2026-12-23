@@ -64,6 +64,9 @@ function ConSesion() {
         replace
       />
     )
+  // La cuenta de campo no debe montar la navegación ni descargar el padrón web.
+  if (data.rol === "Promotor")
+    return <Navigate to={inicioDe(data.rol)} replace />
   return <AppShell />
 }
 
