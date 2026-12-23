@@ -21,11 +21,15 @@ export function issueOtpCode(): string {
 }
 
 const TOKEN_TTL_SECONDS = 8 * 60 * 60; // 8 horas de jornada laboral
+// La app renueva su sesión sin pedir OTP en campo (RM-01). Se revoca con logout.
+const REFRESH_TTL_SECONDS = 90 * 24 * 60 * 60;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutos de bloqueo tras 5 intentos fallidos
 
 export interface AuthenticatedUserPayload {
   mobile?: boolean;
+  /** Token de renovación de la app: solo sirve en /auth/refresh. */
+  refresh?: boolean;
   sub: string;
   username: string;
   email: string;
@@ -203,12 +207,13 @@ export function signJwtToken(user: {
   email: string;
   nombre: string;
   rol: 'Administrador' | 'Coordinador' | 'Promotor';
-}, mobile = false): { token: string; expiresAt: number; payload: AuthenticatedUserPayload } {
+}, mobile = false, refresh = false): { token: string; expiresAt: number; payload: AuthenticatedUserPayload } {
   const nowSec = Math.floor(Date.now() / 1000);
-  const expSec = nowSec + TOKEN_TTL_SECONDS;
+  const expSec = nowSec + (refresh ? REFRESH_TTL_SECONDS : TOKEN_TTL_SECONDS);
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload: AuthenticatedUserPayload = {
     mobile,
+    ...(refresh ? { refresh: true } : {}),
     sub: user.id,
     username: user.username,
     email: user.email,
@@ -319,7 +324,7 @@ export function requireWebAuth(
   return (req: Request, res: Response, next: NextFunction) => {
     const token = extractTokenFromRequest(req);
     const user = verifyJwtToken(token);
-    if (!user || Boolean(user.mobile) !== mobile) {
+    if (!user || user.refresh || Boolean(user.mobile) !== mobile) {
       return res.status(401).json({
         error: 'UNAUTHORIZED',
         message: 'Sesión expirada o no autenticada. Inicie sesión nuevamente.',

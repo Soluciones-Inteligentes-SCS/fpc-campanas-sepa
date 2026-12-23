@@ -426,6 +426,38 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/mobile/auth/refresh': {
+      post: {
+        tags: ['1. App Móvil — Autenticación OTP (pe.fpc.campanas)'],
+        summary: 'Renovar la sesión sin OTP (rota el token de renovación)',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { type: 'object', required: ['refreshToken'], properties: { refreshToken: { type: 'string' } } },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Sesión nueva (`VerifyOtpResponseDto`)' },
+          '401': { description: '`SESSION_REVOKED`: token vencido, revocado o cuenta desactivada' },
+        },
+      },
+    },
+    '/api/mobile/participants': {
+      get: {
+        security: [{session:[]}],
+        tags: ['2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)'],
+        summary: 'Padrón de las campañas publicadas en la app (`ParticipantsResponseDto`), sin firmas ni audios',
+        parameters: [
+          { name: 'campaignIds', in: 'query', required: false, description: 'IDs separados por coma', schema: { type: 'string' } },
+          { name: 'since', in: 'query', required: false, description: 'Solo fichas cambiadas desde esa fecha (más las que tienen derivaciones)', schema: { type: 'string', format: 'date-time' } },
+        ],
+        responses: {
+          '200': { description: 'Participantes con secciones, versiones, bloqueos, hallazgos y faltantes para SEPA' },
+        },
+      },
+    },
     '/api/mobile/sync/pull': {
       get: {
         security: [{session:[]}],
@@ -503,6 +535,34 @@ export const openApiSpec = {
           '200': {
             description: 'Ficha sincronizada y clasificada automáticamente para el embudo SEPA',
           },
+        },
+      },
+      patch: {
+        security: [{session:[]}],
+        tags: ['2. App Móvil — Sincronización Pull & Push (pe.fpc.campanas)'],
+        summary: 'Editar una sola sección de una ficha (`RecordPatchDto`), de cualquier origen',
+        parameters: [{ name: 'clientId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['section', 'baseVersion', 'values'],
+                properties: {
+                  section: { type: 'string', enum: ['document', 'identity', 'contact', 'companion', 'consent', 'exams', 'survey', 'observation'] },
+                  baseVersion: { type: 'integer' },
+                  values: { type: 'object' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Ficha actualizada (`ParticipantDto`)' },
+          '400': { description: 'Valores inválidos (`INVALID_PHONE`, `INVALID_DOCUMENT`, `INVALID_NAME`)' },
+          '409': { description: '`SECTION_CONFLICT` con la ficha vigente, o `DUPLICATE_DOCUMENT`' },
+          '423': { description: '`SECTION_LOCKED` o `FINDING_ALREADY_SENT`: ya enviado a SEPA' },
         },
       },
     },

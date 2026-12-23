@@ -1,4 +1,4 @@
-import { CampaignDto } from '../../../shared/mobile-dtos';
+import { ActivityDto, CampaignDto } from '../../../shared/mobile-dtos';
 import { ActivityModel, WebCampaignModel } from '../seed-data';
 
 export function maskEmail(email: string): string {
@@ -120,5 +120,65 @@ export function projectToMobileCampaignDto(c: WebCampaignModel): CampaignDto {
     screenings,
     freeTextScreenings: c.freeTextScreenings || {},
     surveyIds,
+    startDate: day(c.fechaInicio),
+    endDate: day(c.fechaFin),
+    activities: projectActivities(c),
   };
+}
+
+const day = (value: string | null | undefined) => (value || '').slice(0, 10);
+
+/**
+ * Actividades de la campaña para la app. Una campaña sin actividades se publica
+ * como una sola actividad con sus datos generales, para que la app trate igual a todas.
+ */
+export function projectActivities(c: WebCampaignModel): ActivityDto[] {
+  const source: ActivityModel[] = c.actividades?.length
+    ? c.actividades
+    : [
+        {
+          id: `${c.id}-A1`,
+          dia: 1,
+          nombre: c.nombre,
+          intervenciones: c.intervenciones,
+          screenings: c.screenings,
+          surveyIds: c.surveyIds,
+          region: c.region,
+          provincia: c.provincia,
+          distrito: c.distrito,
+          centroPoblado: c.centroPoblado,
+          centroSalud: c.centroSalud,
+          fechaInicio: c.fechaInicio,
+          fechaFin: c.fechaFin,
+          registroBeneficiarios: c.registroBeneficiarios,
+          consentimiento: c.consentimiento,
+          resultados: c.resultados,
+        },
+      ];
+  return source.map((a) => {
+    const screenings = Object.fromEntries(
+      Object.entries(a.screenings || {}).filter(([, exams]) => exams?.length),
+    );
+    const screening = (a.intervenciones || []).includes('SCREENING') && Object.keys(screenings).length > 0;
+    return {
+      id: a.id,
+      day: a.dia,
+      name: a.nombre,
+      startDate: day(a.fechaInicio || c.fechaInicio),
+      endDate: day(a.fechaFin || a.fechaInicio || c.fechaFin),
+      region: a.region || c.region,
+      province: a.provincia || c.provincia,
+      district: a.distrito || c.distrito,
+      populatedCenter: a.centroPoblado ?? null,
+      healthFacility: a.centroSalud
+        ? { id: a.centroSalud.id, name: a.centroSalud.nombre, district: a.centroSalud.distrito }
+        : null,
+      interventions: a.intervenciones || [],
+      screenings: screening ? screenings : {},
+      surveyIds: a.surveyIds || [],
+      registersParticipants: a.registroBeneficiarios !== false,
+      requiresConsent: Boolean(a.consentimiento),
+      acceptsResults: screening && Boolean(a.resultados),
+    };
+  });
 }

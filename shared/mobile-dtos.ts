@@ -12,6 +12,20 @@ export type ConsentStatusType = 'PENDING' | 'SIGNED' | 'REFUSED';
 export type SignerRoleType = 'SELF' | 'GUARDIAN';
 export type RemoteSepaStatusType = 'SENT' | 'ENROLLED' | 'REJECTED';
 export type QuestionType = 'SINGLE' | 'MULTIPLE';
+export type DocumentType = 'DNI' | 'CE' | 'CPP';
+/** Etapa de un hallazgo en la pestaña Seguimiento de la app. */
+export type FindingStageType = 'IN_REVIEW' | 'SENT' | 'CONTACTED' | 'ACTIVE' | 'NOT_ENROLLED';
+/** Unidad de edición, envío y conflicto de una ficha. */
+export type RecordSectionType =
+  | 'document'
+  | 'identity'
+  | 'contact'
+  | 'companion'
+  | 'consent'
+  | 'exams'
+  | 'survey'
+  | 'observation';
+export type RecordOriginType = 'APP_MOVIL' | 'WEB_MANUAL' | 'IMPORTACION_EXCEL';
 
 // 1. AuthRemoteDataSource DTOs
 export interface LoginRequestDto {
@@ -36,6 +50,10 @@ export interface UserDto {
   name: string;
   email: string;
   role: 'PROMOTER' | 'COORDINADOR' | 'ADMINISTRADOR';
+}
+
+export interface RefreshRequestDto {
+  refreshToken: string;
 }
 
 export interface VerifyOtpResponseDto {
@@ -83,6 +101,26 @@ export interface ConsentTemplateDto {
   plainText: string;
 }
 
+/** Día y lugar de una campaña. Cada actividad define qué se registra en ella. */
+export interface ActivityDto {
+  id: string;
+  day: number;
+  name: string;
+  startDate: string;   // YYYY-MM-DD
+  endDate: string;     // YYYY-MM-DD
+  region: string;
+  province: string;
+  district: string;
+  populatedCenter: string | null;
+  healthFacility: { id: string; name: string; district: string } | null;
+  interventions: InterventionType[];
+  screenings: Record<string, string[]>;
+  surveyIds: string[];
+  registersParticipants: boolean;
+  requiresConsent: boolean;
+  acceptsResults: boolean;
+}
+
 export interface CampaignDto {
   id: string;          // Ej: "CAM-026"
   name: string;        // Ej: "Prevención Integral 2026"
@@ -97,12 +135,89 @@ export interface CampaignDto {
   screenings: Record<string, string[]>;         // Map<CancerTypeId, List<ExamId>>
   freeTextScreenings: Record<string, string>;   // Map<CancerTypeId, String>
   surveyIds: string[];                          // List<SurveyId>
+  // v2 (aditivos): el APK anterior los ignora.
+  startDate?: string;
+  endDate?: string;
+  activities?: ActivityDto[];
 }
 
 export interface RecordStatusDto {
   clientId: string;
   sepaStatus: RemoteSepaStatusType | null;
   transcription: string | null;
+}
+
+/** Avance en SEPA de un hallazgo (una prueba sospechosa o positiva). */
+export interface FindingDto {
+  examId: string;
+  result: ScreeningResultType;
+  stage: FindingStageType;
+  stageAt: string | null;
+  contactAttempts: number;
+  closureReason: string | null;
+}
+
+/** Fila del padrón (GET /api/mobile/participants). Sin firma ni audio. */
+export interface ParticipantDto {
+  clientId: string;
+  campaignId: string;
+  activityId: string | null;
+  form: FormType;
+  documentType: DocumentType;
+  dni: string;
+  fullName: string;
+  phone: string;
+  sex: SexType | null;
+  age: number | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  insurance: InsuranceType | null;
+  guardianName: string | null;
+  guardianRelationship: string | null;
+  extraContactName: string | null;
+  extraPhone: string | null;
+  testTaken: boolean | null;
+  examsTaken: string[];
+  examResults: Record<string, ScreeningResultType>;
+  /** Quién cargó cada resultado: FIELD (app) o HQ (sede). */
+  examResultOrigins: Record<string, 'FIELD' | 'HQ'>;
+  surveyAnswers: Record<string, string[]>;
+  observationText: string | null;
+  transcription: string | null;
+  consentStatus: ConsentStatusType;
+  consentSignerName: string | null;
+  consentSignerRole: SignerRoleType | null;
+  consentDecidedAt: string | null;
+  origin: RecordOriginType;
+  registeredBy: string | null;
+  registeredById: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sectionVersions: Partial<Record<RecordSectionType, number>>;
+  /** Secciones que el servidor no deja editar y el motivo. */
+  locks: Partial<Record<RecordSectionType, string>>;
+  findings: FindingDto[];
+  missingForSepa: string[];
+}
+
+export interface ParticipantsResponseDto {
+  serverTime: string;
+  participants: ParticipantDto[];
+}
+
+/** PATCH /api/mobile/records/:clientId — edita una sola sección. */
+export interface RecordPatchDto {
+  section: RecordSectionType;
+  /** Versión de la sección que el teléfono editó; 0 si nunca la conoció. */
+  baseVersion: number;
+  values: Partial<RecordDto>;
+}
+
+export interface RecordPatchConflictDto {
+  error: 'SECTION_CONFLICT';
+  section: RecordSectionType;
+  current: ParticipantDto;
 }
 
 export interface SyncResponseDto {
@@ -155,4 +270,10 @@ export interface RecordDto {
   consentDecidedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  // v2 (opcionales para el APK anterior)
+  activityId?: string | null;
+  documentType?: DocumentType;
+  guardianRelationship?: string | null;
+  /** Resultado por prueba; null = pendiente. Si viene, reemplaza a screeningResult. */
+  examResults?: Record<string, ScreeningResultType | null>;
 }

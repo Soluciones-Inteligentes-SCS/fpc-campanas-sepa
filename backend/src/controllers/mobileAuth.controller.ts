@@ -12,7 +12,21 @@ import {
   revokeJwtToken,
   extractTokenFromRequest,
   getDemoOtpCode,
+  verifyJwtToken,
 } from '../services/security.service';
+import { RefreshRequestDto } from '../../../shared/mobile-dtos';
+
+function sessionFor(user: (typeof store.usuarios)[number]): VerifyOtpResponseDto {
+  return {
+    accessToken: pool
+      ? signJwtToken({ ...user, rol: 'Promotor' }, true).token
+      : `fpc-access-${crypto.randomUUID()}`,
+    refreshToken: pool
+      ? signJwtToken({ ...user, rol: 'Promotor' }, true, true).token
+      : `fpc-refresh-${crypto.randomUUID()}`,
+    user: { id: user.id, name: user.nombre, email: user.email, role: 'PROMOTER' },
+  };
+}
 
 async function challenge(user: (typeof store.usuarios)[number], res: Response) {
   const challengeId = crypto.randomUUID();
@@ -75,19 +89,7 @@ export function mobileVerifyOtp(req: Request, res: Response) {
   if (!user?.activo) return res.status(403).json({ error: 'ACCOUNT_DISABLED' });
   otpChallenges.delete(challengeId!);
 
-  const response: VerifyOtpResponseDto = {
-    accessToken: pool
-      ? signJwtToken({ ...user, rol: 'Promotor' }, true).token
-      : `fpc-access-${crypto.randomUUID()}`,
-    refreshToken: `fpc-refresh-${crypto.randomUUID()}`,
-    user: {
-      id: user.id,
-      name: user.nombre,
-      email: user.email,
-      role: 'PROMOTER',
-    },
-  };
-  return res.json(response);
+  return res.json(sessionFor(user));
 }
 
 export function mobileResendOtp(req: Request, res: Response) {
@@ -102,5 +104,28 @@ export function mobileResendOtp(req: Request, res: Response) {
 
 export function mobileLogout(req: Request, res: Response) {
   revokeJwtToken(extractTokenFromRequest(req));
+  const refresh = (req.body as Partial<RefreshRequestDto> | undefined)?.refreshToken;
+  if (typeof refresh === 'string') revokeJwtToken(refresh);
   return res.status(204).send();
+}
+
+/**
+ * POST /api/mobile/auth/refresh — renueva la sesión sin OTP. Rota el token de renovación:
+ * el anterior queda revocado. Una cuenta desactivada en la web ya no puede renovar.
+ */
+export function mobileRefresh(req: Request, res: Response) {
+  const { refreshToken } = (req.body ?? {}) as Partial<RefreshRequestDto>;
+  if (typeof refreshToken !== 'string') return res.status(400).json({ error: 'INVALID_REFRESH' });
+  if (!pool) {
+    // Modo demo sin base: tokens opacos, sin verificación.
+    if (!refreshToken.startsWith('fpc-refresh-')) return res.status(401).json({ error: 'SESSION_REVOKED' });
+    const demo = store.usuarios.find((u) => u.activo && u.rol === 'Promotor') ?? store.usuarios[0];
+    return res.json(sessionFor(demo));
+  }
+  const payload = verifyJwtToken(refreshToken);
+  if (!payload?.refresh || !payload.mobile) return res.status(401).json({ error: 'SESSION_REVOKED' });
+  const user = store.usuarios.find((u) => u.id === payload.sub);
+  if (!user?.activo) return res.status(401).json({ error: 'SESSION_REVOKED' });
+  revokeJwtToken(refreshToken);
+  return res.json(sessionFor(user));
 }
