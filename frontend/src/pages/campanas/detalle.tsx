@@ -44,10 +44,17 @@ import {
 import { AccesoApp } from "@/components/acceso-app"
 import { resultadosPendientes } from "@/lib/derivados"
 import { fechaCorta, haceCuanto, numero, plural, rango } from "@/lib/format"
+import { EncuestasCampana } from "@/pages/campanas/encuestas"
 import { ListaParticipantes } from "@/pages/participantes/lista"
 import { ListaResultados } from "@/pages/resultados/lista"
 
-type Tab = "resumen" | "seguimiento" | "participantes" | "dias" | "resultados"
+type Tab =
+  | "resumen"
+  | "seguimiento"
+  | "participantes"
+  | "encuestas"
+  | "dias"
+  | "resultados"
 
 /** P-03 a P-07 · Campaña, con pestañas que tienen URL propia. */
 export default function CampanaPage() {
@@ -99,6 +106,12 @@ export default function CampanaPage() {
       label: "Participantes",
       to: "/participantes",
       count: idx.porCampana.get(c.id)?.length,
+    },
+    {
+      id: "encuestas",
+      label: "Encuestas",
+      to: "/encuestas",
+      count: (c.encuestaIndividual ? 1 : 0) + (c.encuestaGrupal ? 1 : 0),
     },
     ...(caravana
       ? [
@@ -214,6 +227,13 @@ export default function CampanaPage() {
       )}
       {tab === "seguimiento" && <Seguimiento c={c} d={data} idx={idx} />}
       {tab === "participantes" && <ListaParticipantes campanaFija={c.id} />}
+      {tab === "encuestas" && (
+        <EncuestasCampana
+          c={c}
+          participantes={idx.porCampana.get(c.id) ?? []}
+          opera={opera}
+        />
+      )}
       {tab === "dias" && <Dias c={c} d={data} opera={opera} />}
       {tab === "resultados" && <ListaResultados campanaFija={c.id} />}
 
@@ -276,9 +296,10 @@ function Resumen({
 }) {
   const ceco = d.store.cecos.find((x) => x.codigo === c.cecoCodigo)
   const pruebas = Object.entries(c.screenings).filter(([, ex]) => ex.length)
-  const encuestas = c.surveyIds.map(
-    (s) => d.store.surveys.find((x) => x.id === s)?.name ?? s,
-  )
+  const encuestas = [
+    c.encuestaIndividual && `Individual: ${c.encuestaIndividual.nombre}`,
+    c.encuestaGrupal && `Test grupal: ${c.encuestaGrupal.nombre}`,
+  ].filter((x): x is string => !!x)
   const participantes = idx.porCampana.get(c.id)?.length ?? 0
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -328,7 +349,30 @@ function Resumen({
                 "Ninguna"
               ),
             ],
-            ["Encuestas", encuestas.length ? encuestas.join(", ") : "Ninguna"],
+            [
+              "Encuestas",
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {encuestas.length ? (
+                  <span className="space-y-0.5">
+                    {encuestas.map((e) => (
+                      <span key={e} className="block">
+                        {e}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <span>Ninguna</span>
+                )}
+                {gestiona && (
+                  <Link
+                    to={`/campanas/${c.id}/encuestas`}
+                    className="text-[13px] font-medium text-zinc-900 underline-offset-2 hover:underline"
+                  >
+                    {encuestas.length ? "Ver encuestas" : "Agregar encuesta"}
+                  </Link>
+                )}
+              </div>,
+            ],
             ["Tipo de ficha", FICHA[c.form]],
             ...(caravana
               ? ([["Días", plural(c.actividades.length, "día", "días")]] as [
@@ -627,11 +671,10 @@ function Dias({ c, d, opera }: { c: Campana; d: Bootstrap; opera: boolean }) {
                     {pruebas.map((e) => (
                       <MetaTag key={e}>{examen.get(e) ?? e}</MetaTag>
                     ))}
-                    {a.surveyIds.map((s) => (
-                      <MetaTag key={s}>
-                        {d.store.surveys.find((x) => x.id === s)?.name ?? s}
-                      </MetaTag>
-                    ))}
+                    {c.encuestaIndividual &&
+                      a.surveyIds.includes(c.encuestaIndividual.id) && (
+                        <MetaTag>{c.encuestaIndividual.nombre}</MetaTag>
+                      )}
                   </div>
                 </div>
               </li>

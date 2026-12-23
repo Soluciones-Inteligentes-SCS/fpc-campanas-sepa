@@ -6,6 +6,8 @@ import {
   createCampana,
   getEstablecimientos,
   getWebBootstrap,
+  guardarEncuesta,
+  quitarEncuesta,
   regenerarCodigo,
   updateCampana,
 } from '../controllers/campanas.controller';
@@ -13,6 +15,7 @@ import {
   uploadConsent,
   importBeneficiarios,
   updateBeneficiario,
+  updateTestGrupal,
 } from '../controllers/beneficiarios.controller';
 import {
   createCeco,
@@ -59,10 +62,13 @@ webRouter.get('/bootstrap', requireWebAuth(), scoped(getWebBootstrap));
 webRouter.get('/establecimientos', requireWebAuth(), scoped(getEstablecimientos));
 webRouter.post('/campanas', requireWebAuth(), scoped(createCampana));
 webRouter.put('/campanas/:id', requireWebAuth(), scoped(updateCampana));
+webRouter.put('/campanas/:id/encuestas/:tipo', requireWebAuth(['Administrador', 'Coordinador']), scoped(guardarEncuesta));
+webRouter.delete('/campanas/:id/encuestas/:tipo', requireWebAuth(['Administrador', 'Coordinador']), scoped(quitarEncuesta));
 webRouter.post('/campanas/:id/codigo', requireWebAuth(['Administrador', 'Coordinador']), scoped(regenerarCodigo));
 
 // 2. Padrón de Beneficiarios y Derivación al Programa SEPA
 webRouter.put('/beneficiarios/:clientId', requireWebAuth(['Administrador','Coordinador']), scoped(updateBeneficiario));
+webRouter.patch('/beneficiarios/:clientId/test-grupal', requireWebAuth(['Administrador','Coordinador']), scoped(updateTestGrupal));
 webRouter.post('/beneficiarios/import', requireWebAuth(['Administrador','Coordinador']), scoped(importBeneficiarios));
 webRouter.post('/beneficiarios/:clientId/consent', requireWebAuth(['Administrador','Coordinador']), scoped(uploadConsent));
 // Prospectos y derivaciones no contienen datos sensibles: acceso para todos los roles.

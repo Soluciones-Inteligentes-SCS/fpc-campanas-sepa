@@ -10,6 +10,7 @@ import type { UnifiedBeneficiaryRecord as Rec } from '../seed-data';
 import { eligible, invalidate, sameConsent } from './evidence';
 import { missing } from '../sepa/referrals';
 import { store } from '../repositories/store.repository';
+import { limpiarIds, limpiarTestGrupal, puntaje } from './encuestas.service';
 
 type Result = ScreeningResultType;
 type Referral = { examen: string; delivery: string; sepa?: any; requestedAt?: string };
@@ -28,7 +29,8 @@ export const SECTIONS: Record<RecordSectionType, (keyof Rec)[]> = {
     'consentDecidedAt',
   ],
   exams: ['testTaken', 'examsTaken', 'examResults', 'medicalIndication', 'followUp'],
-  survey: ['surveyAnswers'],
+  survey: ['surveyAnswers', 'surveyQuestionIds'],
+  groupTest: ['groupTest'],
   observation: ['observationText'],
 };
 
@@ -191,6 +193,9 @@ export function toParticipant(r: Rec & { referrals?: Referral[] }): ParticipantD
       ]),
     ),
     surveyAnswers: r.surveyAnswers ?? {},
+    surveyQuestionIds: r.surveyQuestionIds ?? [],
+    ...puntaje(store.campanas.find((c) => c.id === r.campaignId)?.encuestaIndividual, r),
+    groupTest: r.groupTest ?? null,
     observationText: r.observationText,
     transcription: r.transcription,
     consentStatus: r.consentStatus === 'SIGNED' && !r.evidenceId ? 'PENDING' : r.consentStatus,
@@ -319,6 +324,13 @@ export function applySection(
         for (const [q, a] of Object.entries(v.surveyAnswers as Record<string, unknown>))
           if (Array.isArray(a)) answers[q] = a.map(String);
       next.surveyAnswers = answers;
+      if ('surveyQuestionIds' in v) next.surveyQuestionIds = limpiarIds(v.surveyQuestionIds);
+      break;
+    }
+    case 'groupTest': {
+      const g = limpiarTestGrupal(v.groupTest);
+      if (g === undefined) throw new PatchError(400, 'INVALID_GROUP_TEST');
+      next.groupTest = g;
       break;
     }
     case 'observation':

@@ -3,6 +3,7 @@ import path from 'path';
 import { initialSeedState, StoreState } from '../seed-data';
 import { hashPassword } from '../services/security.service';
 import { normalizarAccesos, usuarioVigente } from '../services/acceso.service';
+import { normalizarEncuestas } from '../services/encuestas.service';
 
 const DATA_DIR = process.env.FPC_DATA_DIR || path.join(__dirname, '..', '..', 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
@@ -67,6 +68,7 @@ function sanitizeStore(state: StoreState): StoreState {
     state.auditoriaAccesos = [];
   }
   normalizarAccesos(state);
+  normalizarEncuestas(state);
   for (const r of state.records || []) if (r.origen === 'WEB_MANUAL') r.origen = 'IMPORTACION_EXCEL';
   return state;
 }

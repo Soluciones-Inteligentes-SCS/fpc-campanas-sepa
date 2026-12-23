@@ -2,6 +2,7 @@ import { currentDb, store } from '../repositories/store.repository';
 import { configured } from './client';
 import { missing } from './referrals';
 import { eligible } from '../services/evidence';
+import { puntaje } from '../services/encuestas.service';
 
 export function mobileStatus(status?: string) {
   if (!status) return null;
@@ -37,6 +38,7 @@ export async function projection() {
     return {
       referrals,
       ...r,
+      ...puntaje(store.campanas.find((c) => c.id === r.campaignId)?.encuestaIndividual, r),
       consentStatus: r.consentStatus === 'SIGNED' && !r.evidenceId ? 'PENDING' : r.consentStatus,
       signatureBase64: null,
       audioBase64: null,

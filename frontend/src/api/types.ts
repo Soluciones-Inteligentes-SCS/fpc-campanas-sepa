@@ -112,6 +112,40 @@ export interface Actividad {
   resultados: boolean
 }
 
+/* ---------- Generador de encuestas ---------- */
+
+export type TipoPregunta = "SI_NO" | "UNICA" | "MULTIPLE" | "CORRECTA"
+
+export interface OpcionEncuesta {
+  id: string
+  texto: string
+  /** Puntos de 1 a 3 al marcarla. En CORRECTA no se usa. */
+  valor: number
+  correcta?: boolean
+}
+
+export interface PreguntaEncuesta {
+  id: string
+  tipo: TipoPregunta
+  texto: string
+  opciones: OpcionEncuesta[]
+  /** Solo CORRECTA: puntos al acertar (1 a 3). */
+  puntos?: number
+}
+
+/** Encuesta de la campaña: banco de preguntas y cuántas se aplican (sorteadas si son menos). */
+export interface EncuestaCampana {
+  id: string
+  nombre: string
+  preguntas: PreguntaEncuesta[]
+  aplicar: number
+}
+
+/** Test grupal impreso, pre y post sobre 20. */
+export interface EncuestaGrupal extends EncuestaCampana {
+  mismoSorteo: boolean
+}
+
 export interface Campana {
   id: string
   nombre: string
@@ -140,6 +174,8 @@ export interface Campana {
   /** Código que el equipo ingresa una vez en la app, con señal. */
   codigoAcceso?: string
   equipo?: AccesoCampana[]
+  encuestaIndividual?: EncuestaCampana | null
+  encuestaGrupal?: EncuestaGrupal | null
 }
 
 /** Estado de la derivación según SEPA (resumen o recibo). */
@@ -196,6 +232,13 @@ export interface Participante {
   examResults: Record<string, Resultado>
   observationText: string | null
   surveyAnswers: Record<string, string[]>
+  /** Preguntas que le tocaron en el sorteo; vacío = todas. */
+  surveyQuestionIds?: string[] | null
+  /** Puntaje calculado por el servidor con lo que se marcó. */
+  surveyScore?: number | null
+  surveyMaxScore?: number | null
+  /** Test grupal impreso (0 a 20). */
+  groupTest?: { pre: number | null; post: number | null } | null
   consentStatus: "PENDING" | "SIGNED" | "REFUSED"
   consentTemplateId: string | null
   consentTemplateVersion: string | null

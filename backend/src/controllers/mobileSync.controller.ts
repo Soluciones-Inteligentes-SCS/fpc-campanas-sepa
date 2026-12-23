@@ -11,6 +11,13 @@ import {
 import { UnifiedBeneficiaryRecord } from '../seed-data';
 import { saveStore, store } from '../repositories/store.repository';
 import { projectToMobileCampaignDto } from '../services/campana.service';
+import {
+  MAX_GRUPAL,
+  aIndividualSurveyDto,
+  aSurveyDto,
+  limpiarIds,
+  limpiarTestGrupal,
+} from '../services/encuestas.service';
 import { alertaAcceso, campanasConAcceso, puedeEscribir, ventanaIso } from '../services/acceso.service';
 import {
   PatchError,
@@ -58,18 +65,22 @@ const canWrite = (req: Request, campaignId: string) => {
 };
 
 export async function mobileSyncPull(req: Request, res: Response) {
-  const activeMobileCampaigns: CampaignDto[] = campaignsFor(req).map(({ campana, ventana }) => ({
+  const visibles = campaignsFor(req);
+  const activeMobileCampaigns: CampaignDto[] = visibles.map(({ campana, ventana }) => ({
     ...projectToMobileCampaignDto(campana),
     access: ventanaIso(ventana),
+    individualSurvey: aIndividualSurveyDto(campana.encuestaIndividual),
+    groupTest: campana.encuestaGrupal ? { maxScore: MAX_GRUPAL } : null,
   }));
 
   const activeCancerTypes = store.cancerTypes
     .filter((ct) => ct.activo)
     .map(({ id, name, color, exams }) => ({ id, name, color, exams }));
 
-  const activeSurveys = store.surveys
-    .filter((s) => s.activo)
-    .map(({ id, name, questions }) => ({ id, name, questions }));
+  // La app anterior al generador lee las encuestas aquí, sin puntajes.
+  const activeSurveys = visibles.flatMap(({ campana }) =>
+    campana.encuestaIndividual ? [aSurveyDto(campana.encuestaIndividual)] : [],
+  );
 
   const recordStatuses: RecordStatusDto[] = (await projection())
     .filter(
@@ -218,6 +229,12 @@ export async function mobilePutRecord(req: Request, res: Response) {
     examResults,
     observationText: dto.observationText ?? null,
     surveyAnswers: dto.surveyAnswers || {},
+    surveyQuestionIds:
+      dto.surveyQuestionIds !== undefined ? limpiarIds(dto.surveyQuestionIds) : (existing?.surveyQuestionIds ?? null),
+    groupTest:
+      dto.groupTest !== undefined
+        ? (limpiarTestGrupal(dto.groupTest) ?? existing?.groupTest ?? null)
+        : (existing?.groupTest ?? null),
     consentStatus: dto.consentStatus === 'REFUSED' ? 'REFUSED' : 'PENDING',
     consentTemplateId: dto.consentTemplateId ?? null,
     consentTemplateVersion: dto.consentTemplateVersion ?? null,
