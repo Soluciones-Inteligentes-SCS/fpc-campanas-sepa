@@ -28,11 +28,9 @@ import { useYo } from "@/hooks/use-sesion"
 import { porEtapa } from "@/lib/derivados"
 import {
   DATO_FALTANTE,
-  ETAPA_SEPA,
+  ESTADO_DERIVACION,
   FALTANTE_EDITABLE,
-  MOTIVO_CIERRE,
-  enSepa,
-  etapaSepa,
+  estadoDerivacion,
   resultadoDe,
   type EtapaSepa,
 } from "@/lib/domain"
@@ -77,9 +75,7 @@ export default function SepaPage() {
   const listos = etapas.get("por-derivar") ?? []
   const incompletos = etapas.get("faltan-datos") ?? []
   const fallos = etapas.get("fallo") ?? []
-  const enSepaLista = data.store.records.filter(
-    (p) => enSepa(etapaSepa(p)) || etapaSepa(p) === "enviando",
-  )
+  const casos = data.store.records.filter((p) => estadoDerivacion(p))
   const nombreCampana = (id: string) => idx.campana.get(id)?.nombre ?? id
 
   const tabs = [
@@ -88,7 +84,7 @@ export default function SepaPage() {
       : [
           {
             id: "por-derivar" as const,
-            label: "Por derivar",
+            label: "Por aprobar",
             to: "/sepa/por-derivar",
             count: listos.length + incompletos.length,
           },
@@ -101,9 +97,9 @@ export default function SepaPage() {
         ]),
     {
       id: "seguimiento" as const,
-      label: "En SEPA",
+      label: "Casos",
       to: "/sepa/seguimiento",
-      count: enSepaLista.length,
+      count: casos.length,
     },
   ]
 
@@ -111,7 +107,7 @@ export default function SepaPage() {
     <div>
       <PageHeader
         title="Derivación SEPA"
-        description="Personas con resultado sospechoso o positivo, desde que se derivan hasta que SEPA las enrola."
+        description="Personas con resultado sospechoso o positivo. El equipo revisa y aprueba qué casos se envían a SEPA como prospectos."
       />
       <Conexion sync={data.sync} />
       <div className="mb-5">
@@ -137,9 +133,7 @@ export default function SepaPage() {
           onDerivar={setDerivar}
         />
       )}
-      {tab === "seguimiento" && (
-        <Seguimiento lista={enSepaLista} campana={nombreCampana} />
-      )}
+      {tab === "seguimiento" && <Casos lista={casos} campana={nombreCampana} />}
 
       {derivar && (
         <DialogoDerivar
@@ -183,10 +177,16 @@ function Conexion({
       <p
         className={cn(
           "inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13px]",
-          caido ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800",
+          caido
+            ? "bg-amber-50 text-amber-900"
+            : "bg-emerald-50 text-emerald-800",
         )}
       >
-        {caido ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
+        {caido ? (
+          <WifiOff className="size-3.5" />
+        ) : (
+          <Wifi className="size-3.5" />
+        )}
         {caido
           ? "SEPA no responde: las derivaciones quedan en cola y se envían solas"
           : "SEPA conectado"}
@@ -223,9 +223,11 @@ function PorDerivar({
   return (
     <div className="space-y-4">
       <Card
-        title="Listos para derivar"
+        title="Listos para aprobar"
         description={
-          listos.length ? "Tienen todos los datos que pide SEPA." : undefined
+          listos.length
+            ? "Tienen todos los datos que pide SEPA. Elige a quiénes aprobar: antes de enviar verás exactamente lo que recibe SEPA."
+            : undefined
         }
         action={
           listos.length ? (
@@ -235,15 +237,15 @@ function PorDerivar({
               onClick={() => onDerivar(elegidos.length ? elegidos : listos)}
             >
               {elegidos.length
-                ? `Derivar a SEPA (${elegidos.length})`
-                : `Derivar todos (${listos.length})`}
+                ? `Revisar y aprobar (${elegidos.length})`
+                : `Revisar y aprobar todos (${listos.length})`}
             </Button>
           ) : undefined
         }
       >
         {listos.length === 0 ? (
           <EmptyState
-            title="Nadie listo para derivar"
+            title="Nadie por aprobar"
             body="Cuando una persona tenga resultado sospechoso o positivo y todos sus datos, aparecerá aquí."
           />
         ) : (
@@ -337,7 +339,7 @@ function PorDerivar({
 
       <Card
         title={`Datos incompletos (${incompletos.length})`}
-        description="Cuando se complete lo que falta pasarán a Listos para derivar. La constancia firmada llega desde la tableta."
+        description="Cuando se complete lo que falta pasarán a Listos para aprobar. La constancia firmada llega desde la app de campo."
       >
         {incompletos.length === 0 ? (
           <p className="text-[13px] text-zinc-500">
@@ -415,7 +417,7 @@ function ConError({
       },
       {
         id: "m",
-        header: "Motivo según SEPA",
+        header: "Motivo del rechazo",
         cell: ({ row: { original: p } }) => (
           <span className="text-red-700">
             {p.deliveryError?.message ?? "Sin detalle"}
@@ -484,19 +486,14 @@ function ConError({
   )
 }
 
-const ESTADOS: { id: string; label: string; etapas: EtapaSepa[] }[] = [
-  { id: "todos", label: "Todos", etapas: [] },
-  { id: "prospecto", label: "Prospecto", etapas: ["enviando", "recibido"] },
-  { id: "contacto", label: "En contacto", etapas: ["en-contacto"] },
-  {
-    id: "activo",
-    label: "Paciente activo",
-    etapas: ["enrolado", "ya-paciente"],
-  },
-  { id: "no", label: "No enrolado", etapas: ["no-enrolado"] },
-]
+const FILTROS = [
+  { id: "todos", label: "Todos" },
+  { id: "derivado", label: "Derivado" },
+  { id: "no-derivado", label: "No derivado" },
+] as const
 
-function Seguimiento({
+/** Casos con hallazgo y si se derivaron. Lo que pasa después en SEPA no se muestra aquí. */
+function Casos({
   lista,
   campana,
 }: {
@@ -504,11 +501,11 @@ function Seguimiento({
   campana: (id: string) => string
 }) {
   const navigate = useNavigate()
-  const [estado, setEstado] = useState("todos")
-  const filtro = ESTADOS.find((e) => e.id === estado)!
-  const visibles = filtro.etapas.length
-    ? lista.filter((p) => filtro.etapas.includes(etapaSepa(p)))
-    : lista
+  const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["id"]>("todos")
+  const cumple = (p: Participante, id: string) =>
+    id === "todos" ||
+    (id === "derivado") === (estadoDerivacion(p) === "derivado")
+  const visibles = lista.filter((p) => cumple(p, filtro))
   const columnas = useMemo<ColumnDef<Participante>[]>(
     () => [
       {
@@ -526,47 +523,29 @@ function Seguimiento({
         ),
       },
       {
-        id: "f",
-        header: "Derivado",
-        cell: ({ row: { original: p } }) => (
-          <span className="whitespace-nowrap tabular-nums">
-            {fechaCorta(p.requestedAt ?? p.sepa?.receivedAt)}
-          </span>
-        ),
-      },
-      {
-        id: "e",
-        header: "Estado según SEPA",
+        id: "r",
+        header: "Resultado",
         cell: ({ row: { original: p } }) => {
-          const e = etapaSepa(p)
-          return (
-            <Status tone={ETAPA_SEPA[e].tone}>{ETAPA_SEPA[e].label}</Status>
-          )
+          const r = resultadoDe(p)
+          return <Chip tone={r.tone}>{r.label}</Chip>
         },
       },
       {
-        id: "i",
-        header: "Intentos",
-        meta: { align: "right" },
-        cell: ({ row: { original: p } }) => (
-          <span className="tabular-nums">{p.sepa?.contactAttempts ?? 0}</span>
-        ),
+        id: "e",
+        header: "Derivación",
+        cell: ({ row: { original: p } }) => {
+          const e = ESTADO_DERIVACION[estadoDerivacion(p)!]
+          return <Status tone={e.tone}>{e.label}</Status>
+        },
       },
       {
-        id: "m",
-        header: "Motivo",
-        cell: ({ row: { original: p } }) => (
-          <span className="text-zinc-600">
-            {p.sepa?.closureReason ? MOTIVO_CIERRE[p.sepa.closureReason] : "—"}
-          </span>
-        ),
-      },
-      {
-        id: "u",
-        header: "Actualizado",
+        id: "f",
+        header: "Derivado el",
         cell: ({ row: { original: p } }) => (
           <span className="whitespace-nowrap text-zinc-600 tabular-nums">
-            {p.sepa?.updatedAt ? fechaHora(p.sepa.updatedAt) : "Sin registrar"}
+            {estadoDerivacion(p) === "derivado"
+              ? fechaCorta(p.requestedAt ?? p.sepa?.receivedAt)
+              : "—"}
           </span>
         ),
       },
@@ -576,14 +555,12 @@ function Seguimiento({
   return (
     <div className="space-y-4">
       <FilterToggles
-        value={estado}
-        onChange={setEstado}
-        options={ESTADOS.map((e) => ({
-          id: e.id,
-          label: e.label,
-          count: e.etapas.length
-            ? lista.filter((p) => e.etapas.includes(etapaSepa(p))).length
-            : lista.length,
+        value={filtro}
+        onChange={(v) => setFiltro(v as typeof filtro)}
+        options={FILTROS.map((x) => ({
+          id: x.id,
+          label: x.label,
+          count: lista.filter((p) => cumple(p, x.id)).length,
         }))}
       />
       <DataTable
@@ -594,17 +571,17 @@ function Seguimiento({
         }
         emptyTitle={
           lista.length
-            ? "Nadie en este estado"
-            : "Aún no hay derivaciones en SEPA"
+            ? "Nadie con este filtro"
+            : "Aún no hay casos con hallazgo"
         }
         emptyBody={
           lista.length
-            ? "Elige otro estado."
-            : "Cuando SEPA reciba una derivación, verás aquí su avance: contacto, enrolamiento o cierre."
+            ? "Elige otro filtro."
+            : "Cuando una persona tenga resultado sospechoso o positivo, aparecerá aquí."
         }
       />
       <p className="text-xs text-zinc-500">
-        Los estados los actualiza SEPA. Desde el portal no se cambian.
+        SEPA recibe cada caso como prospecto marcado con su campaña de origen.
       </p>
     </div>
   )

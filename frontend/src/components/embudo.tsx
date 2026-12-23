@@ -7,7 +7,6 @@ type Etapa = {
   id: string
   label: string
   valor: number
-  sepa?: boolean
   to?: string
   ayuda: string
 }
@@ -41,24 +40,8 @@ export function etapasDe(e: Datos, filtro = ""): Etapa[] {
       id: "derivados",
       label: "Derivados",
       valor: e.enColaSepa,
-      sepa: true,
-      to: q("sepa=en-sepa"),
-      ayuda: "SEPA recibió la derivación.",
-    },
-    {
-      id: "contactados",
-      label: "Contactados",
-      valor: e.contactados,
-      sepa: true,
-      ayuda: "SEPA logró hablar con la persona.",
-    },
-    {
-      id: "activos",
-      label: "Pacientes activos",
-      valor: e.activos,
-      sepa: true,
-      to: q("sepa=enrolado"),
-      ayuda: "Enrolados y en seguimiento en SEPA.",
+      to: q("sepa=derivado"),
+      ayuda: "Se aprobó el envío y SEPA recibió al prospecto.",
     },
   ]
 }
@@ -80,18 +63,13 @@ export function Embudo({
   const max = Math.max(1, etapas[0].valor)
   return (
     <div>
-      <ol className="grid gap-2 md:grid-cols-6 md:gap-0">
+      <ol className="grid gap-2 md:grid-cols-4 md:gap-0">
         {etapas.map((et, i) => {
           const extremo = i === 0 || i === etapas.length - 1
           const previa = etapas[i - 1]
           const cuerpo = (
             <>
-              <span
-                className={cn(
-                  "block text-[13px] text-zinc-500",
-                  et.sepa && "md:pt-0",
-                )}
-              >
+              <span className="block text-[13px] text-zinc-500">
                 {et.label}
               </span>
               <span
@@ -143,11 +121,8 @@ export function Embudo({
         })}
       </ol>
       <p className="mt-4 text-xs text-zinc-500">
-        Las tres últimas etapas son{" "}
-        <span className="font-medium text-zinc-700">según SEPA</span>
-        {actualizado ? `, actualizado ${actualizado}` : ""}. Cada derivación
-        cuenta por separado; los pacientes activos se cuentan una vez por
-        persona.
+        Cada hallazgo sospechoso o positivo se deriva por separado
+        {actualizado ? ` · ${actualizado}` : ""}.
       </p>
     </div>
   )

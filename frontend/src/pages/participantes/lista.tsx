@@ -21,8 +21,10 @@ import {
   CONSENTIMIENTO,
   ETAPA_SEPA,
   ORIGEN,
+  ORIGENES,
+  estadoDerivacion,
+  mismoOrigen,
   RESULTADO,
-  enSepa,
   etapaSepa,
   resultadoDe,
   type EtapaSepa,
@@ -71,13 +73,13 @@ export function filtrarParticipantes(
           : f.resultado && (p.screeningResult ?? "NONE") !== f.resultado
       )
         return false
-      if (
-        f.sepa &&
-        (f.sepa === "en-sepa" ? !enSepa(p._etapa) : p._etapa !== f.sepa)
-      )
-        return false
+      if (f.sepa) {
+        const d = estadoDerivacion(p)
+        if (f.sepa === "derivado" ? d !== "derivado" : !d || d === "derivado")
+          return false
+      }
       if (f.consentimiento && p.consentStatus !== f.consentimiento) return false
-      if (f.origen && p.origen !== f.origen) return false
+      if (f.origen && !mismoOrigen(p, f.origen)) return false
       if (f.region && p._region !== f.region) return false
       if (
         f.prueba &&
@@ -166,7 +168,7 @@ export function ListaParticipantes({ campanaFija }: { campanaFija?: string }) {
       },
       {
         id: "sepa",
-        header: "Derivación SEPA",
+        header: "Derivación",
         cell: ({ row: { original: p } }) =>
           p._etapa === "no-aplica" ? (
             <span className="text-[13px] text-zinc-400">No aplica</span>
@@ -215,11 +217,10 @@ export function ListaParticipantes({ campanaFija }: { campanaFija?: string }) {
       v === "alerta"
         ? "Sospechoso o positivo"
         : (RESULTADO[v as keyof typeof RESULTADO]?.label ?? v),
-    sepa: (v) =>
-      v === "en-sepa" ? "En SEPA" : (ETAPA_SEPA[v as EtapaSepa]?.label ?? v),
+    sepa: (v) => (v === "derivado" ? "Derivado" : "No derivado"),
     consentimiento: (v) =>
       `Consentimiento: ${CONSENTIMIENTO[v as Participante["consentStatus"]]?.label.toLowerCase() ?? v}`,
-    origen: (v) => ORIGEN[v as Participante["origen"]] ?? v,
+    origen: (v) => (v === "APP_MOVIL" ? "App de campo" : "Importado"),
     region: (v) => v,
     prueba: () => "Con prueba",
   }
@@ -300,23 +301,17 @@ export function ListaParticipantes({ campanaFija }: { campanaFija?: string }) {
             label="Resultado"
             value={f.resultado}
             onChange={(v) => set("resultado", v)}
-            options={[
-              { value: "alerta", label: "Sospechoso o positivo" },
-              ...(["POSITIVE", "SUSPECTED", "NEGATIVE", "NONE"] as const).map(
-                (r) => ({ value: r, label: RESULTADO[r].label }),
-              ),
-            ]}
+            options={(
+              ["POSITIVE", "SUSPECTED", "NEGATIVE", "NONE"] as const
+            ).map((r) => ({ value: r, label: RESULTADO[r].label }))}
           />
           <FiltroSelect
-            label="SEPA"
+            label="Derivación"
             value={f.sepa}
             onChange={(v) => set("sepa", v)}
             options={[
-              { value: "en-sepa", label: "En SEPA" },
-              ...(Object.keys(ETAPA_SEPA) as EtapaSepa[]).map((e) => ({
-                value: e,
-                label: ETAPA_SEPA[e].label,
-              })),
+              { value: "derivado", label: "Derivado" },
+              { value: "no-derivado", label: "No derivado" },
             ]}
           />
           <FiltroSelect
@@ -331,9 +326,7 @@ export function ListaParticipantes({ campanaFija }: { campanaFija?: string }) {
             label="Origen"
             value={f.origen}
             onChange={(v) => set("origen", v)}
-            options={(Object.keys(ORIGEN) as Participante["origen"][]).map(
-              (o) => ({ value: o, label: ORIGEN[o] }),
-            )}
+            options={[...ORIGENES]}
           />
           {!campanaFija && (
             <FiltroSelect

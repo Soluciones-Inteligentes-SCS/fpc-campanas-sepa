@@ -117,14 +117,15 @@ export const ETAPA_SEPA: Record<
 > = {
   "no-aplica": { label: "No aplica", tone: "gray" },
   "faltan-datos": { label: "Faltan datos", tone: "amber" },
-  "por-derivar": { label: "Por derivar", tone: "amber" },
+  "por-derivar": { label: "Por aprobar", tone: "amber" },
   enviando: { label: "Enviando", tone: "blue" },
   fallo: { label: "No se pudo derivar", tone: "red" },
-  recibido: { label: "Prospecto en SEPA", tone: "blue", corto: "Prospecto" },
-  "en-contacto": { label: "En contacto", tone: "blue" },
-  enrolado: { label: "Paciente activo", tone: "green" },
-  "ya-paciente": { label: "Ya era paciente", tone: "green" },
-  "no-enrolado": { label: "No enrolado", tone: "gray" },
+  // Lo que pasa después en SEPA es de SEPA: en el portal solo cuenta que se derivó.
+  recibido: { label: "Derivado", tone: "green" },
+  "en-contacto": { label: "Derivado", tone: "green" },
+  enrolado: { label: "Derivado", tone: "green" },
+  "ya-paciente": { label: "Derivado", tone: "green" },
+  "no-enrolado": { label: "Derivado", tone: "green" },
 }
 
 export function etapaSepa(p: Participante): EtapaSepa {
@@ -198,8 +199,63 @@ export const FALTANTE_EDITABLE = new Set([
 
 export const ORIGEN: Record<Participante["origen"], string> = {
   APP_MOVIL: "App de campo",
-  WEB_MANUAL: "Portal",
-  IMPORTACION_EXCEL: "Importación",
+  // Registros antiguos cargados en el portal: cuentan como importados.
+  WEB_MANUAL: "Importado",
+  IMPORTACION_EXCEL: "Importado",
+}
+
+/** Las dos opciones que se filtran. */
+export const ORIGENES = [
+  { value: "APP_MOVIL", label: "App de campo" },
+  { value: "IMPORTACION_EXCEL", label: "Importado" },
+] as const
+
+export const mismoOrigen = (p: Pick<Participante, "origen">, o: string) =>
+  o === "APP_MOVIL" ? p.origen === "APP_MOVIL" : p.origen !== "APP_MOVIL"
+
+/* ---------- Derivación: lo que el equipo aprueba y envía ---------- */
+
+export type EstadoDerivacion =
+  "por-aprobar" | "faltan-datos" | "derivado" | "fallo"
+
+/** Solo para casos con hallazgo. «Enviando» ya está aprobado: cuenta como derivado. */
+export function estadoDerivacion(p: Participante): EstadoDerivacion | null {
+  const e = etapaSepa(p)
+  if (e === "no-aplica") return null
+  if (e === "por-derivar") return "por-aprobar"
+  if (e === "faltan-datos") return "faltan-datos"
+  if (e === "fallo") return "fallo"
+  return "derivado"
+}
+
+export const ESTADO_DERIVACION: Record<
+  EstadoDerivacion,
+  { label: string; tone: Tone; color: string; ayuda: string }
+> = {
+  "por-aprobar": {
+    label: "Por aprobar",
+    tone: "amber",
+    color: "#fbb315",
+    ayuda: "Tienen todos los datos; falta que el equipo apruebe el envío.",
+  },
+  "faltan-datos": {
+    label: "Faltan datos",
+    tone: "amber",
+    color: "#f18a59",
+    ayuda: "Hay que completar datos antes de aprobar.",
+  },
+  derivado: {
+    label: "Derivado",
+    tone: "green",
+    color: "#0aac23",
+    ayuda: "Se aprobó y se envió a SEPA como prospecto.",
+  },
+  fallo: {
+    label: "No se pudo derivar",
+    tone: "red",
+    color: "#dc3c3d",
+    ayuda: "SEPA no aceptó el envío; hay que corregir y reintentar.",
+  },
 }
 
 export const SEGURO: Record<string, string> = {

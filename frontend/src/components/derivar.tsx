@@ -8,8 +8,10 @@ import { Button } from "@/components/ds/button"
 import { InlineAlert } from "@/components/ds/inline-alert"
 import { Panel } from "@/components/ds/card"
 import { useRefrescar } from "@/hooks/use-datos"
-import { DATO_FALTANTE, resultadoDe } from "@/lib/domain"
-import { celular, plural } from "@/lib/format"
+import { DATO_FALTANTE, elegible } from "@/lib/domain"
+import { celular, fechaCorta, plural } from "@/lib/format"
+import { Chip } from "@/components/ds/badge"
+import { useDatos, useIndices } from "@/hooks/use-datos"
 
 /**
  * D-01 (confirmar qué se envía) y D-02 (qué pasó con cada persona). Los datos
@@ -25,6 +27,12 @@ export function DialogoDerivar({
   onClose: (enviado: boolean) => void
 }) {
   const refrescar = useRefrescar()
+  const { data } = useDatos()
+  const idx = useIndices(data)
+  const examen = idx?.examen ?? new Map<string, { name: string }>()
+  // Lo mismo que arma el backend en sepa/referrals.ts: campaña y establecimiento.
+  const establecimiento = (id: string) =>
+    idx?.campana.get(id)?.centroSalud?.nombre
   const [resultado, setResultado] = useState<ResultadoDerivacion[] | null>(null)
   const derivar = useMutation({
     mutationFn: () => sepa.derivar(personas.map((p) => p.clientId)),
@@ -104,10 +112,10 @@ export function DialogoDerivar({
       onClose={() => !derivar.isPending && onClose(false)}
       title={
         personas.length === 1
-          ? `Derivar a ${personas[0].fullName}`
-          : `Derivar ${personas.length} personas a SEPA`
+          ? `Aprobar y derivar a ${personas[0].fullName}`
+          : `Aprobar y derivar ${personas.length} personas`
       }
-      description="SEPA las llamará para ofrecer el acompañamiento. Revisa los datos antes de enviar."
+      description="Revisa lo que se envía. SEPA recibe cada caso como prospecto y se encarga del contacto."
       footer={
         <>
           <Button onClick={() => onClose(false)} disabled={derivar.isPending}>
@@ -120,43 +128,79 @@ export function DialogoDerivar({
           >
             {derivar.isPending
               ? "Enviando…"
-              : `Derivar ${personas.length === 1 ? "" : `(${personas.length})`}`.trim()}
+              : `Aprobar y enviar ${personas.length === 1 ? "" : `(${personas.length})`}`.trim()}
           </Button>
         </>
       }
     >
       {derivar.isError && <InlineAlert>{derivar.error.message}</InlineAlert>}
-      <Panel title="Se envía a SEPA">
+      <Panel title="Lo que recibe SEPA">
         <ul className="divide-y divide-zinc-100">
           {personas.map((p) => {
-            const r = resultadoDe(p)
+            const hallazgos = Object.entries(p.examResults).filter(([, v]) =>
+              elegible(v),
+            )
+            const filas: [string, string][] = [
+              ["Documento", `${p.documentType ?? "DNI"} ${p.dni}`],
+              [
+                p.guardianName ? "Celular del acompañante" : "Celular",
+                celular(p.phone),
+              ],
+              ["Origen", `Campañas FPC · ${campana(p.campaignId)}`],
+              ...(establecimiento(p.campaignId)
+                ? ([["Establecimiento", establecimiento(p.campaignId)!]] as [
+                    string,
+                    string,
+                  ][])
+                : []),
+              [
+                "Consentimiento",
+                `Firmado${p.consentDecidedAt ? ` el ${fechaCorta(p.consentDecidedAt)}` : ""}${p.consentTemplateVersion ? ` · versión ${p.consentTemplateVersion}` : ""}`,
+              ],
+            ]
             return (
-              <li
-                key={p.clientId}
-                className="grid gap-x-4 gap-y-0.5 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[1fr_auto]"
-              >
+              <li key={p.clientId} className="py-3 first:pt-0 last:pb-0">
                 <p className="text-sm font-medium text-zinc-900">
                   {p.fullName}
                 </p>
-                <p
-                  className={`text-[13px] font-medium ${r.tone === "red" ? "text-red-700" : "text-amber-700"}`}
-                >
-                  {r.label}
-                </p>
-                <p className="text-[13px] text-zinc-500 tabular-nums">
-                  {p.documentType ?? "DNI"} {p.dni} · {celular(p.phone)}
-                </p>
-                <p className="text-[13px] text-zinc-500">
-                  {campana(p.campaignId)}
-                </p>
+                <dl className="mt-1.5 grid grid-cols-[150px_1fr] gap-x-3 gap-y-0.5 text-[13px]">
+                  {filas.map(([k, v]) => (
+                    <div key={k} className="contents">
+                      <dt className="text-zinc-500">{k}</dt>
+                      <dd className="text-zinc-800 tabular-nums">{v}</dd>
+                    </div>
+                  ))}
+                  <dt className="text-zinc-500">
+                    {hallazgos.length > 1 ? "Prospectos" : "Prospecto"}
+                  </dt>
+                  <dd className="space-y-0.5">
+                    {(hallazgos.length
+                      ? hallazgos
+                      : [["", p.screeningResult] as const]
+                    ).map(([e, v]) => (
+                      <span
+                        key={e}
+                        className="flex flex-wrap items-center gap-1.5"
+                      >
+                        <span className="text-zinc-800">
+                          {e ? (examen.get(e)?.name ?? e) : "Tamizaje"}
+                        </span>
+                        <Chip tone={v === "POSITIVE" ? "red" : "amber"}>
+                          {v === "POSITIVE" ? "Positivo" : "Sospechoso"}
+                        </Chip>
+                      </span>
+                    ))}
+                  </dd>
+                </dl>
               </li>
             )
           })}
         </ul>
       </Panel>
       <p className="px-1 text-[13px] text-zinc-500">
-        También se envían la campaña, el establecimiento y la constancia de
-        consentimiento firmada.
+        Cada hallazgo llega a SEPA como un prospecto aparte, marcado con la
+        campaña de origen. Al aprobar, el envío no se puede deshacer desde el
+        portal.
       </p>
     </Modal>
   )

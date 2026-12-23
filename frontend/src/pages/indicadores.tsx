@@ -1,24 +1,29 @@
 import { useMemo, useState } from "react"
-import { Clock, HeartHandshake } from "lucide-react"
+import { Link } from "react-router-dom"
 import type { Bootstrap, Embudo as DatosEmbudo } from "@/api/types"
 import { Card } from "@/components/ds/card"
 import { SlidingTabs } from "@/components/ds/sliding-tabs"
-import { StatTile } from "@/components/ds/stat-tile"
 import { Embudo } from "@/components/embudo"
+import { Pastel } from "@/components/pastel"
 import { FiltroSelect, FiltrosActivos, useFiltros } from "@/components/filtros"
 import { ErrorState, PageHeader, PageSkeleton } from "@/components/page"
 import { useDatos } from "@/hooks/use-datos"
-import { MOTIVO_CIERRE, elegible } from "@/lib/domain"
+import {
+  ESTADO_DERIVACION,
+  RESULTADO,
+  elegible,
+  esperaResultado,
+  estadoDerivacion,
+  type EstadoDerivacion,
+} from "@/lib/domain"
 import { fechaHora, haceCuanto, numero, porcentaje } from "@/lib/format"
+import type { Resultado } from "@/api/types"
 
 const CAMPOS: (keyof DatosEmbudo)[] = [
   "participantes",
   "evaluados",
   "diagnosticoSospecha",
   "enColaSepa",
-  "contactados",
-  "enroladosSepa",
-  "activos",
   "previos",
   "intentos",
 ]
@@ -38,6 +43,14 @@ function sumar(lista: DatosEmbudo[]): DatosEmbudo {
 }
 
 type Dim = "region" | "financiador" | "cancer"
+
+const ORDEN_DERIVACION: EstadoDerivacion[] = [
+  "derivado",
+  "por-aprobar",
+  "faltan-datos",
+  "fallo",
+]
+const ORDEN_RESULTADO = ["POSITIVE", "SUSPECTED", "NEGATIVE", "NONE"] as const
 
 /** P-16 · Indicadores: cuántos atendimos y cuántos llegaron a SEPA. */
 export default function IndicadoresPage() {
@@ -83,41 +96,6 @@ export default function IndicadoresPage() {
   ).toString()
   const filas = vista.comparacion[dim]
   const max = Math.max(1, ...filas.map((x) => x.abordados))
-  const cierres = Object.entries(vista.embudo.cierres).sort(
-    (a, b) => b[1] - a[1],
-  )
-  const totalCierres = cierres.reduce((n, [, v]) => n + v, 0)
-  const etapas = [
-    [
-      "Abordados → con prueba",
-      vista.embudo.participantes,
-      vista.embudo.evaluados,
-    ],
-    [
-      "Con prueba → sospechoso o positivo",
-      vista.embudo.evaluados,
-      vista.embudo.diagnosticoSospecha,
-    ],
-    [
-      "Sospechoso o positivo → derivados",
-      vista.embudo.diagnosticoSospecha,
-      vista.embudo.enColaSepa,
-    ],
-    [
-      "Derivados → contactados",
-      vista.embudo.enColaSepa,
-      vista.embudo.contactados,
-    ],
-    [
-      "Contactados → pacientes activos",
-      vista.embudo.contactados,
-      vista.embudo.activos,
-    ],
-  ] as const
-  const peor = etapas
-    .filter(([, a]) => a > 0)
-    .map(([l, a, b]) => ({ l, perdidos: a - b }))
-    .sort((a, b) => b.perdidos - a.perdidos)[0]
   const frescura = data.sync.last
     ? `actualizado ${haceCuanto(data.sync.last)}`
     : undefined
@@ -177,73 +155,68 @@ export default function IndicadoresPage() {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card
-            title="Pérdidas"
-            description="Dónde se queda la gente en el camino."
+            title="Derivación a SEPA"
+            description="Casos sospechosos o positivos según lo que falta para derivarlos. Solo se envían los que el equipo aprueba."
           >
-            {peor && peor.perdidos > 0 ? (
-              <p className="mb-4 rounded-xl bg-zinc-50 px-3 py-2 text-[13px] text-zinc-700 ring-1 ring-zinc-200/60">
-                La mayor pérdida está en{" "}
-                <span className="font-medium text-zinc-900">
-                  {peor.l.toLowerCase()}
-                </span>
-                : {numero(peor.perdidos)} personas.
-              </p>
-            ) : null}
-            <p className="mb-2 text-[13px] font-medium text-zinc-500">
-              No enrolados por motivo, según SEPA
-            </p>
-            {cierres.length ? (
-              <ul className="space-y-2">
-                {cierres.map(([m, n]) => (
-                  <li
-                    key={m}
-                    className="grid grid-cols-[1fr_auto] items-center gap-3 text-[13px]"
-                  >
-                    <span className="text-zinc-700">
-                      {MOTIVO_CIERRE[m] ?? m}
-                    </span>
-                    <span className="font-medium tabular-nums">
-                      {n}{" "}
-                      <span className="font-normal text-zinc-400">
-                        · {porcentaje(n, totalCierres)}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-[13px] text-zinc-500">
-                SEPA aún no cerró ningún caso como no enrolado.
-              </p>
-            )}
+            <Pastel
+              total="casos con hallazgo"
+              vacio="Aún no hay casos sospechosos ni positivos en este alcance."
+              porciones={ORDEN_DERIVACION.map((e) => ({
+                id: e,
+                label: ESTADO_DERIVACION[e].label,
+                color: ESTADO_DERIVACION[e].color,
+                valor: vista.derivacion[e],
+                to:
+                  e === "derivado"
+                    ? `/participantes?${[filtro, "sepa=derivado"].filter(Boolean).join("&")}`
+                    : e === "fallo"
+                      ? "/sepa/con-error"
+                      : "/sepa/por-derivar",
+              }))}
+            />
           </Card>
 
           <Card
-            title="Tiempos"
-            description="Promedios de todas las campañas, según SEPA."
+            title="Resultados"
+            description="De quienes se tomaron una prueba. «Sin resultado» es que aún no llega del establecimiento."
           >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <StatTile
-                icon={Clock}
-                label="De derivado a primer contacto"
-                value={
-                  data.embudo.horasContacto === null
-                    ? "Sin datos"
-                    : `${data.embudo.horasContacto} h`
-                }
-                hint="Lo que tarda SEPA en llamar."
-              />
-              <StatTile
-                icon={HeartHandshake}
-                label="De derivado a enrolado"
-                value={
-                  data.embudo.horasEnrolamiento === null
-                    ? "Sin datos"
-                    : `${data.embudo.horasEnrolamiento} h`
-                }
-                hint="Hasta que empieza el acompañamiento."
-              />
-            </div>
+            <ul className="space-y-3">
+              {ORDEN_RESULTADO.map((r) => {
+                const n = vista.resultados[r]
+                return (
+                  <li key={r}>
+                    <Link
+                      to={
+                        r === "NONE"
+                          ? "/resultados"
+                          : `/participantes?${[filtro, `resultado=${r}`].filter(Boolean).join("&")}`
+                      }
+                      className="grid grid-cols-[110px_1fr_90px] items-center gap-3 rounded-[10px] text-[13px] hover:[&_.cifra]:underline"
+                    >
+                      <span className="font-medium text-zinc-700">
+                        {RESULTADO[r].label}
+                      </span>
+                      <span className="relative h-2 overflow-hidden rounded-full bg-zinc-100">
+                        <span
+                          className="absolute inset-y-0 left-0 rounded-full bg-zinc-900"
+                          style={{
+                            width: `${(n / Math.max(1, vista.evaluados)) * 100}%`,
+                          }}
+                        />
+                      </span>
+                      <span className="text-right tabular-nums">
+                        <span className="cifra font-medium text-zinc-900">
+                          {numero(n)}
+                        </span>{" "}
+                        <span className="text-zinc-400">
+                          · {porcentaje(n, vista.evaluados)}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
           </Card>
         </div>
 
@@ -375,9 +348,36 @@ function calcular(
       cancer.set(t, x)
     }
   }
+  const derivacion: Record<EstadoDerivacion, number> = {
+    "por-aprobar": 0,
+    "faltan-datos": 0,
+    derivado: 0,
+    fallo: 0,
+  }
+  const resultados: Record<Resultado | "NONE", number> = {
+    POSITIVE: 0,
+    SUSPECTED: 0,
+    NEGATIVE: 0,
+    NONE: 0,
+  }
+  let evaluados = 0
+  for (const r of records) {
+    const e = estadoDerivacion(r)
+    if (e) derivacion[e]++
+    if (r.screeningResult) {
+      resultados[r.screeningResult]++
+      evaluados++
+    } else if (esperaResultado(r, camp.get(r.campaignId))) {
+      resultados.NONE++
+      evaluados++
+    }
+  }
   return {
     campanas: camps.length,
     embudo,
+    derivacion,
+    resultados,
+    evaluados,
     comparacion: {
       region: agrupar((cid) => camp.get(cid)?.region || "Sin región"),
       financiador: agrupar(

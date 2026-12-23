@@ -26,14 +26,13 @@ import {
   DATO_FALTANTE,
   FALTANTE_EDITABLE,
   ETAPA_SEPA,
-  MOTIVO_CIERRE,
   ORIGEN,
   RESULTADO,
   SEGURO,
   etapaSepa,
   resultadoDe,
 } from "@/lib/domain"
-import { celular, fechaCorta, fechaHora, plural } from "@/lib/format"
+import { celular, fechaCorta, fechaHora } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 /** P-10 · Ficha del participante: quién es, qué le pasó y en qué está. */
@@ -332,7 +331,6 @@ export default function FichaPage() {
 function LineaTiempo({ p, idx }: { p: Participante; idx: Indices }) {
   const etapa = etapaSepa(p)
   const c = idx.campana.get(p.campaignId)
-  const sepa = p.sepa
   const hitos: { titulo: string; detalle: string; hecho: boolean }[] = [
     {
       titulo: "Registrado en campo",
@@ -368,25 +366,6 @@ function LineaTiempo({ p, idx }: { p: Participante; idx: Indices }) {
         : ETAPA_SEPA[etapa].label,
       hecho: !!p.requestedAt,
     })
-    if (sepa?.status)
-      hitos.push({
-        titulo: "Seguimiento según SEPA",
-        detalle: [
-          ETAPA_SEPA[etapa].label,
-          sepa.contactAttempts
-            ? plural(
-                sepa.contactAttempts,
-                "intento de contacto",
-                "intentos de contacto",
-              )
-            : null,
-          sepa.closureReason ? MOTIVO_CIERRE[sepa.closureReason] : null,
-          sepa.updatedAt ? `actualizado ${fechaHora(sepa.updatedAt)}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        hecho: true,
-      })
   }
   return (
     <ol className="relative space-y-4 pl-7 before:absolute before:top-1 before:bottom-1 before:left-[9px] before:w-px before:bg-zinc-200">

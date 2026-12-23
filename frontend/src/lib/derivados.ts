@@ -120,9 +120,9 @@ export function pendientesDe(d: Bootstrap): Pendiente[] {
       id: "listos",
       titulo:
         listos.length === 1
-          ? "1 participante por derivar a SEPA"
-          : `${listos.length} participantes por derivar a SEPA`,
-      accion: "Derivar",
+          ? "1 caso por aprobar para SEPA"
+          : `${listos.length} casos por aprobar para SEPA`,
+      accion: "Revisar y aprobar",
       to: "/sepa/por-derivar",
       tone: "amber",
       items: listos.slice(0, 3).map((p) => persona(p, resLabel(p))),
@@ -173,14 +173,12 @@ export function pendientesDe(d: Bootstrap): Pendiente[] {
       accion: "Revisar y cerrar",
       to: "/campanas?estado=por-cerrar",
       tone: "blue",
-      items: porCerrar
-        .slice(0, 3)
-        .map((c) => ({
-          id: c.id,
-          titulo: c.nombre,
-          detalle: `Terminó el ${c.fechaFin.split("-").reverse().join("/")}`,
-          to: `/campanas/${c.id}`,
-        })),
+      items: porCerrar.slice(0, 3).map((c) => ({
+        id: c.id,
+        titulo: c.nombre,
+        detalle: `Terminó el ${c.fechaFin.split("-").reverse().join("/")}`,
+        to: `/campanas/${c.id}`,
+      })),
       total: porCerrar.length,
     },
     {
@@ -192,14 +190,12 @@ export function pendientesDe(d: Bootstrap): Pendiente[] {
       accion: "Completar y publicar",
       to: "/campanas?estado=borrador",
       tone: "gray",
-      items: borradores
-        .slice(0, 3)
-        .map((c) => ({
-          id: c.id,
-          titulo: c.nombre,
-          detalle: c.tipo,
-          to: `/campanas/${c.id}/editar`,
-        })),
+      items: borradores.slice(0, 3).map((c) => ({
+        id: c.id,
+        titulo: c.nombre,
+        detalle: c.tipo,
+        to: `/campanas/${c.id}/editar`,
+      })),
       total: borradores.length,
     },
   ]
