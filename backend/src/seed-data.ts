@@ -53,6 +53,15 @@ export interface WebCampaignModel {
 
 export interface UnifiedBeneficiaryRecord {
   documentType?: 'DNI' | 'CE' | 'CPP';
+  /** v2 de la app: actividad (día y lugar) donde se registró. */
+  activityId?: string | null;
+  guardianRelationship?: string | null;
+  /** Quién cargó cada resultado: FIELD (app) o HQ (sede). */
+  examResultOrigins?: Record<string, 'FIELD' | 'HQ'>;
+  registeredBy?: string | null;
+  updatedBy?: string | null;
+  /** Versión por sección, para detectar ediciones simultáneas. */
+  sectionVersions?: Partial<Record<string, number>>;
   evidenceId?: string;
   clientId: string;
   campaignId: string;

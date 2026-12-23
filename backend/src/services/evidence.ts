@@ -2,6 +2,10 @@ import { PNG } from 'pngjs';
 import { randomUUID } from 'node:crypto';
 import type { UnifiedBeneficiaryRecord as Record, StoreState } from '../seed-data';
 
+/** Menor de 18 o ficha infantil: firma el acompañante (decisión del 14/12). */
+export const minor = (r: Pick<Record, 'form' | 'age'>) =>
+  r.form === 'CHILD' || (typeof r.age === 'number' && r.age < 18);
+
 export const eligible = (result: unknown) => result === 'SUSPECTED' || result === 'POSITIVE';
 
 export function invalidate(r: Record) {
@@ -32,7 +36,7 @@ export function attach(r: Record, input: unknown, templates: StoreState['consent
   const date = r.consentDecidedAt || '';
   if (!png || r.consentStatus === 'REFUSED' || !r.consentSignerName?.trim() ||
       !/T.*(Z|[+-]\d\d:\d\d)$/.test(date) || !(Date.parse(date) <= Date.now()) ||
-      r.consentSignerRole !== (r.form === 'CHILD' ? 'GUARDIAN' : 'SELF') ||
+      r.consentSignerRole !== (minor(r) ? 'GUARDIAN' : 'SELF') ||
       !templates.some(t=>t.id===r.consentTemplateId && t.version===r.consentTemplateVersion &&
         t.type===r.consentSignerRole)) return false;
   if (!r.evidenceId || r.signatureBase64 !== png) r.evidenceId = randomUUID();

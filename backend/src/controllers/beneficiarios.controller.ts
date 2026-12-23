@@ -1,3 +1,4 @@
+import { trackWebEdit } from '../services/mobile-records.service';
 import { attach, invalidate } from '../services/evidence';
 import { Request, Response } from 'express';
 import crypto from 'crypto';
@@ -61,6 +62,7 @@ export function updateBeneficiario(req: Request, res: Response) {
     updated.consentStatus = 'REFUSED';
     invalidate(updated);
   }
+  trackWebEdit(current, updated, (req as any).authUser?.sub ?? null);
   store.records[idx] = updated;
   saveStore();
   return res.json({ ...updated, signatureBase64: null, audioBase64: null });

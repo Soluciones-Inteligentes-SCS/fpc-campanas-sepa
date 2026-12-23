@@ -11,6 +11,29 @@ import {
 import { UnifiedBeneficiaryRecord } from '../seed-data';
 import { saveStore, store } from '../repositories/store.repository';
 import { projectToMobileCampaignDto } from '../services/campana.service';
+import {
+  PatchError,
+  SECTIONS,
+  applySection,
+  bump,
+  cleanResults,
+  derive,
+  sentFinding,
+  stampOrigins,
+  toParticipant,
+  trackFullSave,
+} from '../services/mobile-records.service';
+import type {
+  ParticipantsResponseDto,
+  RecordPatchDto,
+  RecordSectionType,
+} from '../../../shared/mobile-dtos';
+
+const actorOf = (req: Request) => ((req as any).authUser?.sub as string | undefined) ?? null;
+
+/** Campañas que la app ve: publicadas y activas. */
+const mobileCampaignIds = () =>
+  new Set(store.campanas.filter((c) => c.visibleApp && c.estado === 'Activa').map((c) => c.id));
 
 export async function mobileSyncPull(_req: Request, res: Response) {
   const activeMobileCampaigns: CampaignDto[] = store.campanas
@@ -74,16 +97,30 @@ export function mobilePutWorkday(req: Request, res: Response) {
   return res.json({ status: 'SYNCED', workday: payload });
 }
 
-export function mobilePutRecord(req: Request, res: Response) {
+export async function mobilePutRecord(req: Request, res: Response) {
   const clientId = req.params.clientId;
   const dto = req.body as RecordDto;
 
   const existing = store.records.find((r) => r.clientId === (dto.clientId || clientId));
-  const examResults: Record<string, 'NEGATIVE' | 'SUSPECTED' | 'POSITIVE'> = {
+  let examResults: Record<string, 'NEGATIVE' | 'SUSPECTED' | 'POSITIVE'> = {
     ...existing?.examResults,
   };
+  const refs = existing
+    ? ((await projection()).find((r) => r.clientId === existing.clientId)?.referrals ?? [])
+    : [];
 
-  if (dto.examsTaken && dto.examsTaken.length > 0 && dto.screeningResult) {
+  if (dto.examResults && typeof dto.examResults === 'object') {
+    // v2: resultado por prueba. Se conservan los que cargó la sede y la app no conoce,
+    // y nunca se rebaja un hallazgo ya enviado a SEPA.
+    const incoming = cleanResults(dto.examResults);
+    for (const [exam, value] of Object.entries(examResults)) {
+      const fromHq = existing?.examResultOrigins?.[exam] === 'HQ' && !(exam in dto.examResults);
+      const sent = (value === 'POSITIVE' || value === 'SUSPECTED') && sentFinding(refs, exam);
+      if (fromHq || (sent && incoming[exam] !== 'POSITIVE' && incoming[exam] !== 'SUSPECTED'))
+        incoming[exam] = value;
+    }
+    examResults = incoming;
+  } else if (dto.examsTaken && dto.examsTaken.length > 0 && dto.screeningResult) {
     for (const examId of dto.examsTaken) {
       if (!examResults[examId]) {
         examResults[examId] = dto.screeningResult;
@@ -100,7 +137,11 @@ export function mobilePutRecord(req: Request, res: Response) {
     !Array.isArray(dto.examsTaken) ||
     (existing && existing.origen !== 'APP_MOVIL') ||
     !store.campanas.some((c) => c.id === dto.campaignId) ||
-    (existing && (existing.dni !== dto.dni || existing.campaignId !== dto.campaignId))
+    (dto.documentType !== undefined && !['DNI', 'CE', 'CPP'].includes(dto.documentType)) ||
+    (existing &&
+      (existing.dni !== dto.dni ||
+        existing.campaignId !== dto.campaignId ||
+        (existing.documentType ?? 'DNI') !== (dto.documentType ?? existing.documentType ?? 'DNI')))
   ) {
     return res.status(400).json({ error: 'INVALID_RECORD' });
   }
@@ -121,6 +162,13 @@ export function mobilePutRecord(req: Request, res: Response) {
         : 'NOT_ELIGIBLE';
 
   const unified: UnifiedBeneficiaryRecord = {
+    ...(existing ?? {}),
+    documentType: dto.documentType ?? existing?.documentType ?? 'DNI',
+    activityId: dto.activityId !== undefined ? dto.activityId : (existing?.activityId ?? null),
+    guardianRelationship:
+      dto.guardianRelationship !== undefined
+        ? dto.guardianRelationship
+        : (existing?.guardianRelationship ?? null),
     clientId: dto.clientId || clientId,
     campaignId: dto.campaignId,
     workdayId: dto.workdayId || 'wd-mobile',
@@ -162,6 +210,9 @@ export function mobilePutRecord(req: Request, res: Response) {
     updatedAt: dto.updatedAt || new Date().toISOString(),
   };
 
+  delete unified.evidenceId;
+  stampOrigins(unified, existing?.examResults ?? {}, 'FIELD');
+  trackFullSave(existing, unified, actorOf(req));
   if (existing?.evidenceId && sameConsent(existing, unified) && dto.consentStatus === 'SIGNED') {
     unified.evidenceId = existing.evidenceId;
     unified.signatureBase64 = existing.signatureBase64;
@@ -236,4 +287,57 @@ export async function mobileSepaReferral(req: Request, res: Response) {
   if (status.delivery === 'ACCEPTED')
     return res.json({ status: 'SENT', clientId, sepaStatus: status.sepaStatus });
   return res.status(202).json({ status: 'PENDING_REVIEW', clientId, sepaStatus: null });
+}
+
+/** GET /api/mobile/participants — padrón de las campañas publicadas, sin firmas ni audios. */
+export async function mobileParticipants(req: Request, res: Response) {
+  const ids = mobileCampaignIds();
+  const wanted =
+    typeof req.query.campaignIds === 'string' && req.query.campaignIds
+      ? new Set(req.query.campaignIds.split(','))
+      : null;
+  const since = typeof req.query.since === 'string' ? Date.parse(req.query.since) : NaN;
+  const rows = (await projection()).filter(
+    (r) => ids.has(r.campaignId) && (!wanted || wanted.has(r.campaignId)),
+  );
+  const response: ParticipantsResponseDto = {
+    serverTime: new Date().toISOString(),
+    // `since` filtra solo por cambios de la ficha; el estado SEPA puede cambiar sin tocarla,
+    // por eso la app pide el padrón completo al menos una vez al día.
+    participants: rows
+      .filter((r) => !Number.isFinite(since) || Date.parse(r.updatedAt) >= since || r.referrals.length)
+      .map((r) => toParticipant(r as any)),
+  };
+  return res.json(response);
+}
+
+/** PATCH /api/mobile/records/:clientId — edita una sola sección, con control de versión. */
+export async function mobilePatchRecord(req: Request, res: Response) {
+  const body = req.body as RecordPatchDto;
+  const section = body?.section as RecordSectionType;
+  if (!section || !(section in SECTIONS) || typeof body.baseVersion !== 'number' || !body.values)
+    return res.status(400).json({ error: 'INVALID_PATCH' });
+  const idx = store.records.findIndex((r) => r.clientId === req.params.clientId);
+  if (idx < 0) return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
+  const current = store.records[idx];
+  if (!mobileCampaignIds().has(current.campaignId))
+    return res.status(403).json({ error: 'CAMPAIGN_NOT_IN_APP' });
+  const row = (await projection()).find((r) => r.clientId === current.clientId)!;
+  const version = current.sectionVersions?.[section] ?? 0;
+  if (body.baseVersion !== version)
+    return res.status(409).json({ error: 'SECTION_CONFLICT', section, current: toParticipant(row as any) });
+  try {
+    const next = applySection(current, section, body.values, row.referrals);
+    bump(next, [section]);
+    next.updatedBy = actorOf(req);
+    next.updatedAt = new Date().toISOString();
+    if (section !== 'exams') derive(next, current);
+    store.records[idx] = next;
+    saveStore();
+    const updated = (await projection()).find((r) => r.clientId === next.clientId)!;
+    return res.json(toParticipant(updated as any));
+  } catch (e) {
+    if (e instanceof PatchError) return res.status(e.status).json({ error: e.code, ...e.detail });
+    throw e;
+  }
 }
