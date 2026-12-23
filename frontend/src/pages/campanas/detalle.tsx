@@ -417,7 +417,7 @@ function Seguimiento({
     <div className="space-y-4">
       <Card
         title="Embudo de la campaña"
-        description="De las personas abordadas a las que siguen su tratamiento en SEPA."
+        description="De las personas abordadas a los casos derivados a SEPA."
       >
         {datos ? (
           <Embudo

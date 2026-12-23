@@ -67,6 +67,7 @@ function sanitizeStore(state: StoreState): StoreState {
     state.auditoriaAccesos = [];
   }
   normalizarAccesos(state);
+  for (const r of state.records || []) if (r.origen === 'WEB_MANUAL') r.origen = 'IMPORTACION_EXCEL';
   return state;
 }
 
