@@ -24,6 +24,40 @@ export interface ActivityModel {
   resultados: boolean;
 }
 
+/** Tipos de pregunta del generador de encuestas. */
+export type TipoPregunta = 'SI_NO' | 'UNICA' | 'MULTIPLE' | 'CORRECTA';
+
+export interface OpcionEncuesta {
+  id: string;
+  texto: string;
+  /** Puntos de 1 a 3 al marcarla. En CORRECTA no se usa: vale `puntos` si es la correcta. */
+  valor: number;
+  correcta?: boolean;
+}
+
+export interface PreguntaEncuesta {
+  id: string;
+  tipo: TipoPregunta;
+  texto: string;
+  opciones: OpcionEncuesta[];
+  /** Solo CORRECTA: puntos (1 a 3) al acertar. */
+  puntos?: number;
+}
+
+/** Encuesta de una campaña: banco de preguntas y cuántas se aplican (sorteadas si son menos). */
+export interface EncuestaCampana {
+  id: string;
+  nombre: string;
+  preguntas: PreguntaEncuesta[];
+  aplicar: number;
+}
+
+/** Test grupal impreso (pre y post, sobre 20). El banco es opcional: es constancia y fuente de las fichas. */
+export interface EncuestaGrupal extends EncuestaCampana {
+  /** true: el pre y el post llevan las mismas preguntas; false: se sortean por separado. */
+  mismoSorteo: boolean;
+}
+
 /** Integrante del equipo de campo y su ventana de acceso a la app. */
 export interface AccesoCampana {
   usuarioId: string;
@@ -40,6 +74,9 @@ export interface WebCampaignModel {
   codigoAcceso?: string;
   /** Equipo de campo asignado. */
   equipo?: AccesoCampana[];
+  /** null = sin encuesta; undefined = almacén anterior, aún sin convertir. */
+  encuestaIndividual?: EncuestaCampana | null;
+  encuestaGrupal?: EncuestaGrupal | null;
   nombre: string;
   tipo: string;
   cecoCodigo: string;
@@ -101,7 +138,12 @@ export interface UnifiedBeneficiaryRecord {
   examsTaken: string[];
   examResults: Record<string, 'NEGATIVE' | 'SUSPECTED' | 'POSITIVE'>;
   observationText: string | null;
+  /** Respuestas de la encuesta individual: pregunta → opciones marcadas (id, o texto en fichas antiguas). */
   surveyAnswers: Record<string, string[]>;
+  /** Preguntas que le tocaron en el sorteo; vacío o ausente = todas. */
+  surveyQuestionIds?: string[] | null;
+  /** Puntajes del test grupal impreso, sobre 20. */
+  groupTest?: { pre: number | null; post: number | null } | null;
   consentStatus: 'PENDING' | 'SIGNED' | 'REFUSED';
   consentTemplateId: string | null;
   consentTemplateVersion: string | null;

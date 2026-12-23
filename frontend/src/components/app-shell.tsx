@@ -145,7 +145,7 @@ export function AppShell() {
       >
         Saltar al contenido
       </a>
-      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-sm print:hidden">
         <div className="mx-auto flex h-14 max-w-[1360px] items-center gap-3 px-4 md:px-6">
           <Link
             to="/"
@@ -247,7 +247,7 @@ export function AppShell() {
       <main
         id="contenido"
         tabIndex={-1}
-        className="mx-auto max-w-[1360px] px-4 pt-6 pb-28 outline-none md:px-6 md:pb-12"
+        className="mx-auto max-w-[1360px] px-4 pt-6 pb-28 outline-none md:px-6 md:pb-12 print:max-w-none print:p-0"
       >
         <Outlet />
       </main>
@@ -255,7 +255,7 @@ export function AppShell() {
       {/* Barra inferior en celular: 4 entradas y «Más». */}
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden print:hidden"
       >
         <div className="grid grid-cols-5">
           {abajo.map((e) => (

@@ -4,6 +4,7 @@ import { Request, Response } from 'express';
 import crypto from 'crypto';
 import { UnifiedBeneficiaryRecord } from '../seed-data';
 import { saveStore, store } from '../repositories/store.repository';
+import { limpiarTestGrupal } from '../services/encuestas.service';
 
 export function updateBeneficiario(req: Request, res: Response) {
   const clientId = req.params.clientId;
@@ -180,4 +181,23 @@ export function uploadConsent(req: Request, res: Response) {
   store.records[index] = r;
   saveStore();
   return res.json({ evidenceId: r.evidenceId });
+}
+
+/**
+ * PATCH /beneficiarios/:clientId/test-grupal — puntaje pre y post del test grupal impreso
+ * (0 a 20). Lo carga la sede desde la ficha o desde la tabla de la campaña.
+ */
+export function updateTestGrupal(req: Request, res: Response) {
+  const idx = store.records.findIndex((r) => r.clientId === req.params.clientId);
+  if (idx < 0) return res.status(404).json({ error: 'RECORD_NOT_FOUND' });
+  const current = store.records[idx];
+  if (!store.campanas.find((c) => c.id === current.campaignId)?.encuestaGrupal)
+    return res.status(409).json({ error: 'NO_GROUP_TEST' });
+  const groupTest = limpiarTestGrupal(req.body);
+  if (groupTest === undefined) return res.status(400).json({ error: 'INVALID_GROUP_TEST' });
+  const updated: UnifiedBeneficiaryRecord = { ...current, groupTest, updatedAt: new Date().toISOString() };
+  trackWebEdit(current, updated, (req as any).authUser?.sub ?? null);
+  store.records[idx] = updated;
+  saveStore();
+  return res.json({ clientId: updated.clientId, groupTest: updated.groupTest });
 }

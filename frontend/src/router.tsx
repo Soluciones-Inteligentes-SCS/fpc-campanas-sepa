@@ -44,8 +44,11 @@ const IndicadoresPage = pagina(() => import("@/pages/indicadores"))
 const MapaPage = pagina(() => import("@/pages/mapa"))
 const UsuariosPage = pagina(() => import("@/pages/usuarios"))
 const ConfiguracionPage = pagina(() => import("@/pages/configuracion"))
-const EncuestaEditorPage = pagina(
-  () => import("@/pages/configuracion/encuesta"),
+const EncuestaCampanaPage = pagina(
+  () => import("@/pages/campanas/encuesta-editor"),
+)
+const FichasGrupalesPage = pagina(
+  () => import("@/pages/campanas/fichas-grupales"),
 )
 
 function ConSesion() {
@@ -116,6 +119,14 @@ export const router = createBrowserRouter([
           { path: "/campanas/nueva", element: <CampanaFormPage /> },
           { path: "/campanas/:id/editar", element: <CampanaFormPage /> },
           {
+            path: "/campanas/:id/encuestas/:tipo",
+            element: <EncuestaCampanaPage />,
+          },
+          {
+            path: "/campanas/:id/encuestas/grupal/imprimir",
+            element: <FichasGrupalesPage />,
+          },
+          {
             path: "/participantes/importar",
             element: <ImportarParticipantesPage />,
           },
@@ -141,10 +152,6 @@ export const router = createBrowserRouter([
         element: <Solo roles={["Administrador", "Coordinador"]} />,
         children: [
           { path: "/configuracion/:catalogo?", element: <ConfiguracionPage /> },
-          {
-            path: "/configuracion/encuestas/:id",
-            element: <EncuestaEditorPage />,
-          },
         ],
       },
       { path: "*", element: <Navigate to="/" replace /> },

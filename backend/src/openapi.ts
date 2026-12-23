@@ -153,6 +153,47 @@ export const openApiSpec = {
               validUntil: { type: 'string', format: 'date-time', nullable: true },
             },
           },
+          individualSurvey: {
+            type: 'object',
+            nullable: true,
+            description:
+              'Encuesta individual del generador. La app sortea `questionsToApply` preguntas por participante, guarda cuáles en `surveyQuestionIds` y suma el puntaje: SINGLE/YES_NO vale el `value` de la opción marcada, MULTIPLE suma las marcadas y CORRECT vale `points` si la marcada tiene `correct`.',
+            properties: {
+              id: { type: 'string' },
+              name: { type: 'string' },
+              questionsToApply: { type: 'integer', minimum: 1 },
+              questions: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                    type: { type: 'string', enum: ['YES_NO', 'SINGLE', 'MULTIPLE', 'CORRECT'] },
+                    text: { type: 'string' },
+                    points: { type: 'integer', minimum: 1, maximum: 3, description: 'Solo CORRECT.' },
+                    options: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'string' },
+                          text: { type: 'string' },
+                          value: { type: 'integer', minimum: 0, maximum: 3 },
+                          correct: { type: 'boolean' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          groupTest: {
+            type: 'object',
+            nullable: true,
+            description: 'Test grupal impreso: la app solo pide el puntaje pre y post de cada participante.',
+            properties: { maxScore: { type: 'integer', example: 20 } },
+          },
         },
       },
       ExamDto: {
@@ -332,7 +373,21 @@ export const openApiSpec = {
               type: 'array',
               items: { type: 'string' },
             },
-            example: { 'ENC-001-1': ['Sí'] },
+            example: { 'ENC-001-1': ['ENC-001-1-o1'] },
+            description: 'Pregunta → ids de las opciones marcadas (fichas anteriores al generador: textos).',
+          },
+          surveyQuestionIds: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Preguntas que le tocaron en el sorteo. Vacío o ausente: todas.',
+          },
+          groupTest: {
+            type: 'object',
+            nullable: true,
+            properties: {
+              pre: { type: 'integer', minimum: 0, maximum: 20, nullable: true },
+              post: { type: 'integer', minimum: 0, maximum: 20, nullable: true },
+            },
           },
           consentStatus: {
             type: 'string',
@@ -515,7 +570,7 @@ export const openApiSpec = {
                 type: 'object',
                 required: ['section', 'baseVersion', 'values'],
                 properties: {
-                  section: { type: 'string', enum: ['document', 'identity', 'contact', 'companion', 'consent', 'exams', 'survey', 'observation'] },
+                  section: { type: 'string', enum: ['document', 'identity', 'contact', 'companion', 'consent', 'exams', 'survey', 'groupTest', 'observation'] },
                   baseVersion: { type: 'integer' },
                   values: { type: 'object' },
                 },

@@ -4,6 +4,7 @@ import type {
   Campana,
   Ceco,
   Encuesta,
+  EncuestaGrupal,
   Establecimiento,
   Participante,
   Pregunta,
@@ -102,6 +103,19 @@ export const campanas = {
       method: "PUT",
       body: c,
     }),
+  guardarEncuesta: (
+    id: string,
+    tipo: "individual" | "grupal",
+    e: Omit<EncuestaGrupal, "id" | "mismoSorteo"> & { mismoSorteo?: boolean },
+  ) =>
+    api<Campana>(`/campanas/${encodeURIComponent(id)}/encuestas/${tipo}`, {
+      method: "PUT",
+      body: e,
+    }),
+  quitarEncuesta: (id: string, tipo: "individual" | "grupal") =>
+    api<Campana>(`/campanas/${encodeURIComponent(id)}/encuestas/${tipo}`, {
+      method: "DELETE",
+    }),
   regenerarCodigo: (id: string) =>
     api<{ codigoAcceso: string }>(
       `/campanas/${encodeURIComponent(id)}/codigo`,
@@ -119,6 +133,14 @@ export type FilaImportacion = {
 }
 
 export const participantes = {
+  testGrupal: (
+    clientId: string,
+    t: { pre: number | null; post: number | null },
+  ) =>
+    api<{ clientId: string; groupTest: Participante["groupTest"] }>(
+      `/beneficiarios/${encodeURIComponent(clientId)}/test-grupal`,
+      { method: "PATCH", body: t },
+    ),
   actualizar: (clientId: string, p: Partial<Participante>) =>
     api<Participante>(`/beneficiarios/${encodeURIComponent(clientId)}`, {
       method: "PUT",

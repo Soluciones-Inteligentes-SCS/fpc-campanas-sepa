@@ -13,6 +13,7 @@ import { Field, SelectField, TextInput } from "@/components/ds/form"
 import { InlineAlert } from "@/components/ds/inline-alert"
 import { Modal } from "@/components/ds/modal"
 import { DialogoDerivar } from "@/components/derivar"
+import { EncuestasParticipante } from "@/components/encuestas-participante"
 import { ErrorState, PageHeader, PageSkeleton } from "@/components/page"
 import {
   useDatos,
@@ -204,31 +205,8 @@ export default function FichaPage() {
                 ["Origen", ORIGEN[p.origen]],
               ]}
             />
-            {Object.keys(p.surveyAnswers).length > 0 && (
-              <div className="mt-4">
-                <p className="mb-2 text-[13px] font-medium text-zinc-500">
-                  Respuestas de la encuesta
-                </p>
-                <ul className="space-y-1.5 text-[13px]">
-                  {Object.entries(p.surveyAnswers).map(([q, a]) => {
-                    const pregunta = data.store.surveys
-                      .flatMap((s) => s.questions)
-                      .find((x) => x.id === q)
-                    return (
-                      <li key={q}>
-                        <span className="text-zinc-500">
-                          {pregunta?.text ?? q}
-                        </span>{" "}
-                        <span className="font-medium text-zinc-900">
-                          {a.join(", ")}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            )}
           </Card>
+          <EncuestasParticipante p={p} c={c} opera={opera} />
         </div>
 
         <div className="space-y-4">

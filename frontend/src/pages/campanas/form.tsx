@@ -57,7 +57,8 @@ type Form = {
   nombre: string
   ceco: string
   pruebas: Record<string, string[]>
-  encuestas: string[]
+  /** Al copiar una campaña, sus encuestas viajan con la copia. */
+  copiaDe?: string
   lugar: Lugar | null
   inicio: string
   fin: string
@@ -70,7 +71,6 @@ const vacio: Form = {
   nombre: "",
   ceco: "",
   pruebas: {},
-  encuestas: [],
   lugar: null,
   inicio: "",
   fin: "",
@@ -86,12 +86,10 @@ const nuevoDia = (fecha = "", lugar: Lugar | null = null): Dia => ({
   excl: [],
 })
 
-const ofrecidos = (f: Form) => [
-  ...Object.values(f.pruebas)
+const ofrecidos = (f: Form) =>
+  Object.values(f.pruebas)
     .flat()
-    .map((e) => `p:${e}`),
-  ...f.encuestas.map((s) => `e:${s}`),
-]
+    .map((e) => `p:${e}`)
 const lugarDe = (
   c: Pick<Campana, "region" | "provincia" | "distrito" | "centroSalud">,
 ): Lugar | null =>
@@ -105,12 +103,9 @@ const lugarDe = (
     : null
 
 function desdeCampana(c: Campana, copia: boolean): Form {
-  const ofrece = [
-    ...Object.values(c.screenings)
-      .flat()
-      .map((e) => `p:${e}`),
-    ...c.surveyIds.map((s) => `e:${s}`),
-  ]
+  const ofrece = Object.values(c.screenings)
+    .flat()
+    .map((e) => `p:${e}`)
   return {
     tipo: c.tipo,
     nombre: copia ? `Copia de ${c.nombre}` : c.nombre,
@@ -118,7 +113,9 @@ function desdeCampana(c: Campana, copia: boolean): Form {
     pruebas: Object.fromEntries(
       Object.entries(c.screenings).filter(([, v]) => v.length),
     ),
-    encuestas: [...c.surveyIds],
+    ...(copia && (c.encuestaIndividual || c.encuestaGrupal)
+      ? { copiaDe: c.id }
+      : {}),
     lugar: lugarDe(c),
     // Al copiar, las fechas a elegir no aplican: pasan a las fechas de la campaña.
     equipo: (c.equipo ?? []).map((a) =>
@@ -133,12 +130,11 @@ function desdeCampana(c: Campana, copia: boolean): Form {
         (a, b) => a.fechaInicio.localeCompare(b.fechaInicio) || a.dia - b.dia,
       )
       .map((a) => {
-        const delDia = new Set([
-          ...Object.values(a.screenings)
+        const delDia = new Set(
+          Object.values(a.screenings)
             .flat()
             .map((e) => `p:${e}`),
-          ...a.surveyIds.map((s) => `e:${s}`),
-        ])
+        )
         return {
           key: `d${++claves}`,
           id: copia ? undefined : a.id,
@@ -158,8 +154,6 @@ function validar(f: Form, caravana: boolean): Errores {
   if (!f.tipo) e.tipo = "Elige el tipo de campaña"
   if (!f.nombre.trim()) e.nombre = "Escribe el nombre de la campaña"
   if (!f.ceco) e.ceco = "Elige el financiador"
-  if (!ofrecidos(f).length)
-    e.ofrece = "Agrega al menos una prueba o una encuesta"
   if (f.tipo && !caravana) {
     if (!f.lugar) e.lugar = "Elige el establecimiento"
     if (!f.inicio) e.inicio = "Escribe la fecha de inicio"
@@ -256,9 +250,6 @@ function Formulario({
       ),
     [d],
   )
-  const encuestas = d.store.surveys.filter(
-    (s) => s.activo || f.encuestas.includes(s.id),
-  )
   const errores = validar(f, caravana)
   const ver = (k: string): string | undefined =>
     errores[k] && (intento || (tocados.has(k) && esDeFormato(k, errores[k])))
@@ -277,7 +268,9 @@ function Formulario({
         ...(Object.values(f.pruebas).some((v) => v.length)
           ? ["SCREENING" as const]
           : []),
-        ...(f.encuestas.length ? ["AWARENESS" as const] : []),
+        ...(original?.encuestaIndividual || original?.encuestaGrupal
+          ? ["AWARENESS" as const]
+          : []),
       ]
       const tamizaje = intervenciones.includes("SCREENING")
       const dias = [...f.dias].sort((a, b) => a.fecha.localeCompare(b.fecha))
@@ -291,17 +284,16 @@ function Formulario({
                 ])
                 .filter(([, v]) => v.length),
             )
-            const en = f.encuestas.filter((s) => !dd.excl.includes(`e:${s}`))
             return {
               id: dd.id ?? `ACT-${Date.now().toString(36)}-${i + 1}`,
               dia: i + 1,
               nombre: dd.nombre.trim() || `Jornada Día ${i + 1}`,
               intervenciones: [
                 ...(Object.keys(pr).length ? ["SCREENING" as const] : []),
-                ...(en.length ? ["AWARENESS" as const] : []),
               ],
               screenings: pr,
-              surveyIds: en,
+              // Las encuestas valen para todos los días; las asigna el servidor.
+              surveyIds: [],
               region: dd.lugar?.region ?? "",
               provincia: dd.lugar?.provincia ?? "",
               distrito: dd.lugar?.distrito ?? "",
@@ -324,7 +316,7 @@ function Formulario({
         estado: "Activa",
         intervenciones,
         screenings: f.pruebas,
-        surveyIds: f.encuestas,
+        ...(f.copiaDe ? { copiarEncuestasDe: f.copiaDe } : {}),
         ...(lugar
           ? {
               region: lugar.region,
@@ -581,7 +573,7 @@ function Formulario({
             title="Qué se ofrece"
             icon={FlaskConical}
             tone="teal"
-            description="Agrega pruebas de tamizaje, encuestas o ambas. La intervención y el tipo de ficha salen de lo que agregues."
+            description="Las pruebas de tamizaje que se toman. El tipo de ficha sale de lo que agregues."
           >
             <div className="space-y-5" data-campo="ofrece">
               <div>
@@ -645,43 +637,36 @@ function Formulario({
               </div>
               <div>
                 <h4 className="mb-2 text-[13px] font-medium text-zinc-700">
-                  Encuestas de sensibilización
+                  Encuestas
                 </h4>
-                <ul className="divide-y divide-zinc-100 overflow-hidden rounded-[14px] ring-1 ring-zinc-200">
-                  {encuestas.map((s) => {
-                    const on = f.encuestas.includes(s.id)
-                    return (
-                      <li key={s.id}>
-                        <label className="flex cursor-pointer items-center gap-3 bg-white px-3 py-2.5 transition-colors hover:bg-zinc-50">
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium text-zinc-900">
-                              {s.name}
-                            </span>
-                            <span className="block text-[13px] text-zinc-500">
-                              {plural(
-                                s.questions.length,
-                                "pregunta",
-                                "preguntas",
-                              )}
-                            </span>
-                          </span>
-                          <input
-                            type="checkbox"
-                            className="size-[18px] shrink-0 accent-zinc-900"
-                            checked={on}
-                            onChange={() =>
-                              cambiar({
-                                encuestas: on
-                                  ? f.encuestas.filter((x) => x !== s.id)
-                                  : [...f.encuestas, s.id],
-                              })
-                            }
-                          />
-                        </label>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <div className="flex items-start gap-3 rounded-[14px] bg-zinc-50 px-3 py-3 ring-1 ring-zinc-200/60">
+                  <ClipboardList
+                    className="mt-0.5 size-4 shrink-0 text-zinc-500"
+                    aria-hidden
+                  />
+                  <p className="min-w-0 flex-1 text-[13px] text-zinc-600">
+                    {original?.encuestaIndividual ||
+                    original?.encuestaGrupal ? (
+                      <>
+                        Tiene{" "}
+                        <span className="font-medium text-zinc-900">
+                          {[
+                            original.encuestaIndividual &&
+                              "encuesta individual",
+                            original.encuestaGrupal && "test grupal",
+                          ]
+                            .filter(Boolean)
+                            .join(" y ")}
+                        </span>
+                        . Se editan en la pestaña Encuestas de la campaña.
+                      </>
+                    ) : f.copiaDe ? (
+                      "Se copian las encuestas de la campaña original. Podrás editarlas en la pestaña Encuestas."
+                    ) : (
+                      "La encuesta individual y el test grupal se agregan desde la pestaña Encuestas de la campaña, también después de crearla."
+                    )}
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-[13px] text-zinc-600 ring-1 ring-zinc-200/60">
                 <span>
@@ -689,23 +674,25 @@ function Formulario({
                     <>
                       Intervención:{" "}
                       <span className="font-medium text-zinc-900">
-                        {[
-                          pruebasElegidas.length && "Tamizaje",
-                          f.encuestas.length && "Sensibilización",
-                        ]
-                          .filter(Boolean)
-                          .join(" y ")}
+                        {original?.encuestaIndividual ||
+                        original?.encuestaGrupal ||
+                        f.copiaDe
+                          ? "Tamizaje y sensibilización"
+                          : "Tamizaje"}
                       </span>{" "}
                       · {FICHA[ficha]}
                     </>
                   ) : (
-                    "La intervención aparecerá cuando agregues algo."
+                    <>
+                      Sin pruebas:{" "}
+                      <span className="font-medium text-zinc-900">
+                        {FICHA[ficha]}
+                      </span>
+                      , solo sensibilización.
+                    </>
                   )}
                 </span>
               </div>
-              <p className="min-h-4 text-xs text-red-700" aria-live="polite">
-                {ver("ofrece")}
-              </p>
             </div>
           </Card>
 
@@ -878,11 +865,8 @@ function Formulario({
                               <div className="flex flex-wrap gap-1.5">
                                 {todos.map((k) => {
                                   const on = !dd.excl.includes(k)
-                                  const nombre = k.startsWith("p:")
-                                    ? (examen.get(k.slice(2))?.name ?? k)
-                                    : (d.store.surveys.find(
-                                        (s) => s.id === k.slice(2),
-                                      )?.name ?? k)
+                                  const nombre =
+                                    examen.get(k.slice(2))?.name ?? k
                                   return (
                                     <label
                                       key={k}
@@ -1127,7 +1111,7 @@ function Formulario({
               )}
             </p>
           </div>
-          <VistaTableta f={f} d={d} ficha={ficha} examen={examen} />
+          <VistaTableta f={f} ficha={ficha} examen={examen} />
           {!original && dirty && (
             <button
               type="button"
@@ -1158,12 +1142,10 @@ function Formulario({
 /** Vista previa de lo que verá el promotor en la tableta. */
 function VistaTableta({
   f,
-  d,
   ficha,
   examen,
 }: {
   f: Form
-  d: Bootstrap
   ficha: Ficha
   examen: Map<string, { name: string; cancer: string }>
 }) {
@@ -1188,18 +1170,8 @@ function VistaTableta({
                 {examen.get(e)?.name ?? e}
               </span>
             ))}
-            {f.encuestas.map((s) => (
-              <span
-                key={s}
-                className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] text-teal-700"
-              >
-                {d.store.surveys.find((x) => x.id === s)?.name ?? s}
-              </span>
-            ))}
-            {!pruebas.length && !f.encuestas.length && (
-              <span className="text-[11px] text-zinc-400">
-                Sin pruebas ni encuestas
-              </span>
+            {!pruebas.length && (
+              <span className="text-[11px] text-zinc-400">Sin pruebas</span>
             )}
           </div>
         </div>

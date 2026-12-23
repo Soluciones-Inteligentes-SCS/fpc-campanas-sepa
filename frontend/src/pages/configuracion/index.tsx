@@ -1,11 +1,10 @@
 import { useState } from "react"
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom"
+import { Link, Navigate, useParams } from "react-router-dom"
 import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
   Building2,
   ChevronRight,
-  ClipboardList,
   FlaskConical,
   Info,
   Plus,
@@ -29,9 +28,10 @@ import { puedeEditarConfig } from "@/lib/domain"
 import { numero, plural } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-type Catalogo = "tipos" | "financiadores" | "tamizajes" | "encuestas"
+type Catalogo = "tipos" | "financiadores" | "tamizajes"
+const CATALOGOS: Catalogo[] = ["tipos", "financiadores", "tamizajes"]
 
-/** Una fila de catálogo, igual para los cuatro. */
+/** Una fila de catálogo, igual para los tres. */
 interface Fila {
   id: string
   nombre: string
@@ -61,9 +61,10 @@ export default function ConfiguracionPage() {
   const edita = puedeEditarConfig(yo.rol)
   const { data, isLoading, isError, refetch } = useDatos()
   const [nuevo, setNuevo] = useState(false)
-  const navigate = useNavigate()
 
-  if (!catalogo) return <Navigate to="/configuracion/tipos" replace />
+  // Las encuestas ahora se crean en cada campaña (pestaña Encuestas).
+  if (!catalogo || !CATALOGOS.includes(catalogo as Catalogo))
+    return <Navigate to="/configuracion/tipos" replace />
   if (isLoading) return <PageSkeleton />
   if (isError || !data) return <ErrorState onRetry={() => void refetch()} />
   const c = catalogo as Catalogo
@@ -103,12 +104,6 @@ export default function ConfiguracionPage() {
               to: "/configuracion/tamizajes",
               count: data.store.cancerTypes.length,
             },
-            {
-              id: "encuestas",
-              label: "Encuestas",
-              to: "/configuracion/encuestas",
-              count: data.store.surveys.length,
-            },
           ]}
         />
       </div>
@@ -120,15 +115,7 @@ export default function ConfiguracionPage() {
         description={info.descripcion}
         action={
           edita ? (
-            <AddButton
-              onClick={() =>
-                c === "encuestas"
-                  ? navigate("/configuracion/encuestas/nueva")
-                  : setNuevo(true)
-              }
-            >
-              {info.nuevo}
-            </AddButton>
+            <AddButton onClick={() => setNuevo(true)}>{info.nuevo}</AddButton>
           ) : undefined
         }
       >
@@ -200,15 +187,6 @@ const INFO: Record<
     tone: "rose",
     nota: "Por ahora no se pueden agregar pruebas a un tipo ya creado. Desactivar un tipo no cambia las campañas que ya lo usan.",
   },
-  encuestas: {
-    titulo: "Encuestas de sensibilización",
-    descripcion:
-      "Preguntas que el promotor hace en la tableta. Cada pregunta tiene una sola respuesta.",
-    nuevo: "Nueva encuesta",
-    icon: ClipboardList,
-    tone: "indigo",
-    nota: "Una encuesta guardada no se puede editar: así las respuestas ya registradas siguen teniendo sentido.",
-  },
 }
 
 function filasDe(c: Catalogo, d: Bootstrap): Fila[] {
@@ -246,14 +224,6 @@ function filasDe(c: Catalogo, d: Bootstrap): Fila[] {
         meta: `${t.exams.map((e) => e.name).join(", ") || "Sin pruebas"} · ${numero(t.abordadosHistoricos)} abordados`,
         activo: t.activo,
         alternar: () => catalogos.activarCancer(t.id, !t.activo),
-      }))
-    case "encuestas":
-      return d.store.surveys.map((s) => ({
-        id: s.id,
-        nombre: s.name,
-        meta: `${plural(s.questions.length, "pregunta", "preguntas")} · ${usos(d.store.campanas.filter((cp) => cp.surveyIds.includes(s.id)).length)}`,
-        activo: s.activo,
-        to: `/configuracion/encuestas/${encodeURIComponent(s.id)}`,
       }))
   }
 }

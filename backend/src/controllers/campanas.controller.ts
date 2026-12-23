@@ -1,9 +1,11 @@
+import crypto from 'crypto';
 import {report} from '../sepa/report';
 import { Request, Response } from 'express';
 import { WebCampaignModel } from '../seed-data';
 import { mapCatalog, normGeo, saveStore, store } from '../repositories/store.repository';
 import { consolidateCaravanaActivities, inferFormType } from '../services/campana.service';
 import { generarCodigo, limpiarEquipo } from '../services/acceso.service';
+import { EncuestaInvalida, limpiarEncuesta, sincronizarEncuestas } from '../services/encuestas.service';
 
 export async function getWebBootstrap(_req: Request, res: Response) {
   const totalCampanas = store.campanas.length;
@@ -81,7 +83,7 @@ export function getEstablecimientos(req: Request, res: Response) {
 }
 
 export function createCampana(req: Request, res: Response) {
-  const body = req.body as Partial<WebCampaignModel>;
+  const body = req.body as Partial<WebCampaignModel> & { copiarEncuestasDe?: string };
   const equipo = body.equipo === undefined ? [] : limpiarEquipo(body.equipo, store.usuarios);
   if (!equipo) return res.status(400).json({ error: 'INVALID_TEAM' });
   const nextNum = store.campanas.length + 17;
@@ -139,7 +141,10 @@ export function createCampana(req: Request, res: Response) {
     actividades,
     codigoAcceso: generarCodigo(store.campanas),
     equipo,
+    // Las encuestas se agregan después, desde la campaña; al copiar, viajan con la copia.
+    ...copiaDeEncuestas(body.copiarEncuestasDe),
   };
+  sincronizarEncuestas(nueva);
 
   store.campanas.unshift(nueva);
   saveStore();
@@ -209,7 +214,11 @@ export function updateCampana(req: Request, res: Response) {
     // El código solo cambia con «Generar código nuevo».
     codigoAcceso: current.codigoAcceso,
     equipo,
+    // Las encuestas solo cambian en su editor (PUT /campanas/:id/encuestas/:tipo).
+    encuestaIndividual: current.encuestaIndividual ?? null,
+    encuestaGrupal: current.encuestaGrupal ?? null,
   };
+  sincronizarEncuestas(updated);
 
   store.campanas[idx] = updated;
   saveStore();
@@ -223,4 +232,48 @@ export function regenerarCodigo(req: Request, res: Response) {
   c.codigoAcceso = generarCodigo(store.campanas);
   saveStore();
   return res.json({ codigoAcceso: c.codigoAcceso });
+}
+
+/** PUT /campanas/:id/encuestas/:tipo — crea o reemplaza la encuesta individual o grupal. */
+export function guardarEncuesta(req: Request, res: Response) {
+  const c = store.campanas.find((x) => x.id === req.params.id);
+  if (!c) return res.status(404).json({ error: 'CAMPANA_NOT_FOUND' });
+  const tipo = req.params.tipo;
+  if (tipo !== 'individual' && tipo !== 'grupal') return res.status(404).json({ error: 'NOT_FOUND' });
+  try {
+    if (tipo === 'individual') {
+      const e = limpiarEncuesta(req.body, 'individual');
+      // Conserva el id: las fichas ya respondidas apuntan a él.
+      c.encuestaIndividual = { ...e, id: c.encuestaIndividual?.id ?? e.id };
+    } else {
+      const e = limpiarEncuesta(req.body, 'grupal');
+      c.encuestaGrupal = { ...e, id: c.encuestaGrupal?.id ?? e.id };
+    }
+  } catch (err) {
+    if (err instanceof EncuestaInvalida)
+      return res.status(400).json({ error: 'INVALID_SURVEY', message: err.detalle });
+    throw err;
+  }
+  sincronizarEncuestas(c);
+  saveStore();
+  return res.json(c);
+}
+
+/** DELETE /campanas/:id/encuestas/:tipo — quita la encuesta; las respuestas ya guardadas se conservan. */
+export function quitarEncuesta(req: Request, res: Response) {
+  const c = store.campanas.find((x) => x.id === req.params.id);
+  if (!c) return res.status(404).json({ error: 'CAMPANA_NOT_FOUND' });
+  if (req.params.tipo === 'individual') c.encuestaIndividual = null;
+  else if (req.params.tipo === 'grupal') c.encuestaGrupal = null;
+  else return res.status(404).json({ error: 'NOT_FOUND' });
+  sincronizarEncuestas(c);
+  saveStore();
+  return res.json(c);
+}
+
+function copiaDeEncuestas(fuenteId: unknown) {
+  const f = typeof fuenteId === 'string' ? store.campanas.find((c) => c.id === fuenteId) : undefined;
+  const copia = <T extends { id: string }>(e: T | null | undefined): T | null =>
+    e ? { ...structuredClone(e), id: `ENC-${crypto.randomUUID().slice(0, 8)}` } : null;
+  return { encuestaIndividual: copia(f?.encuestaIndividual), encuestaGrupal: copia(f?.encuestaGrupal) };
 }

@@ -49,6 +49,9 @@ function mensajePorCodigo(status: number, code?: string) {
     return "Solo un administrador puede crear o editar administradores."
   if (code === "INVALID_TEAM")
     return "Revisa el equipo de campo: hay una ventana de acceso incompleta."
+  if (code === "INVALID_GROUP_TEST")
+    return "El puntaje del test grupal va de 0 a 20."
+  if (code === "NO_GROUP_TEST") return "Esta campaña no tiene test grupal."
   if (code === "STALE")
     return "SEPA tiene una versión más nueva de esta derivación. Actualiza y vuelve a intentarlo."
   if (status === 401) return "Tu sesión terminó. Vuelve a ingresar."

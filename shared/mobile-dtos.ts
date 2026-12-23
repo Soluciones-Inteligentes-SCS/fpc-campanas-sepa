@@ -24,6 +24,7 @@ export type RecordSectionType =
   | 'consent'
   | 'exams'
   | 'survey'
+  | 'groupTest'
   | 'observation';
 export type RecordOriginType = 'APP_MOVIL' | 'WEB_MANUAL' | 'IMPORTACION_EXCEL';
 
@@ -108,6 +109,24 @@ export interface SurveyDto {
   questions: QuestionDto[];
 }
 
+/** Pregunta del generador de encuestas (v2). La app calcula el puntaje con `value`/`points`. */
+export interface SurveyQuestionV2Dto {
+  id: string;
+  type: 'YES_NO' | 'SINGLE' | 'MULTIPLE' | 'CORRECT';
+  text: string;
+  /** Solo CORRECT: puntos al acertar (1 a 3). */
+  points?: number;
+  options: { id: string; text: string; value: number; correct?: boolean }[];
+}
+
+/** Encuesta individual de la campaña: se aplican `questionsToApply` preguntas sorteadas del banco. */
+export interface IndividualSurveyDto {
+  id: string;
+  name: string;
+  questionsToApply: number;
+  questions: SurveyQuestionV2Dto[];
+}
+
 export interface ConsentTemplateDto {
   id: string;          // Ej: "CONSENT-ADULT", "CONSENT-GUARDIAN"
   version: string;     // Ej: "2026.1"
@@ -155,6 +174,10 @@ export interface CampaignDto {
   endDate?: string;
   /** Ventana de acceso del usuario a esta campaña; la app la aplica sin señal. */
   access?: AccessWindowDto;
+  /** Encuesta individual (generador v2). null = la campaña no tiene. */
+  individualSurvey?: IndividualSurveyDto | null;
+  /** Test grupal impreso: la app solo pide el puntaje pre y post (0 a maxScore). */
+  groupTest?: { maxScore: number } | null;
   activities?: ActivityDto[];
 }
 
@@ -199,6 +222,12 @@ export interface ParticipantDto {
   /** Quién cargó cada resultado: FIELD (app) o HQ (sede). */
   examResultOrigins: Record<string, 'FIELD' | 'HQ'>;
   surveyAnswers: Record<string, string[]>;
+  /** Preguntas que le tocaron; [] = todas. */
+  surveyQuestionIds: string[];
+  /** Puntaje de la encuesta individual que calcula el servidor; null si no respondió. */
+  surveyScore: number | null;
+  surveyMaxScore: number | null;
+  groupTest: { pre: number | null; post: number | null } | null;
   observationText: string | null;
   transcription: string | null;
   consentStatus: ConsentStatusType;
@@ -278,7 +307,12 @@ export interface RecordDto {
   appliesSepa: boolean;
   examsTaken: string[];
   observationText: string | null;
+  /** v2: pregunta → ids de las opciones marcadas. */
   surveyAnswers: Record<string, string[]>;
+  /** v2: preguntas que le tocaron en el sorteo. */
+  surveyQuestionIds?: string[];
+  /** v2: puntajes del test grupal (0 a 20). */
+  groupTest?: { pre: number | null; post: number | null } | null;
   consentStatus: ConsentStatusType;
   consentTemplateId: string | null;
   consentTemplateVersion: string | null;
