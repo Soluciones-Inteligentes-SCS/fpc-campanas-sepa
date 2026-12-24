@@ -140,11 +140,25 @@ export function DialogoDerivar({
             const hallazgos = Object.entries(p.examResults).filter(([, v]) =>
               elegible(v),
             )
+            const usaSecundario = !p.phone && !!p.extraPhone
             const filas: [string, string][] = [
-              ["Documento", `${p.documentType ?? "DNI"} ${p.dni}`],
               [
-                p.guardianName ? "Celular del acompañante" : "Celular",
-                celular(p.phone),
+                "Documento",
+                p.dni
+                  ? `${p.documentType ?? "DNI"} ${p.dni}`
+                  : "Sin documento",
+              ],
+              [
+                p.guardianName
+                  ? "Celular del acompañante"
+                  : usaSecundario
+                    ? `Contacto secundario${p.extraContactRelation ? ` (${p.extraContactRelation})` : ""}`
+                    : "Celular",
+                usaSecundario
+                  ? [celular(p.extraPhone), p.extraContactName]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : celular(p.phone),
               ],
               ["Origen", `Campañas FPC · ${campana(p.campaignId)}`],
               ...(establecimiento(p.campaignId)

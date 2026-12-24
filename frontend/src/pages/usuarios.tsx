@@ -132,12 +132,15 @@ export default function UsuariosPage() {
         id: "app",
         header: "App de campo",
         cell: ({ row: { original: u } }) =>
-          u.rol !== "Promotor" ? (
+          u.rol !== "Promotor" && !u.usaAppCampo ? (
             <span className="text-zinc-400">No usa</span>
           ) : u.accesoPermanente ? (
-            <span className="text-zinc-700">Permanente, sin código</span>
+            <span className="text-zinc-700">
+              {u.rol !== "Promotor" ? "Doble rol · " : ""}Permanente, sin código
+            </span>
           ) : (
             <span className="text-zinc-700">
+              {u.rol !== "Promotor" ? "Doble rol · " : ""}
               {plural(asignadas.get(u.id) ?? 0, "campaña", "campañas")}
             </span>
           ),
@@ -156,18 +159,14 @@ export default function UsuariosPage() {
         header: () => <span className="sr-only">Acciones</span>,
         meta: { align: "right" },
         cell: ({ row: { original: u } }) =>
-          u.id === yo.id ? null : (
+          u.id === yo.id || (yo.rol === "Coordinador" && u.rol === "Administrador") ? null : (
             <RowMenu
               items={[
-                ...(yo.rol === "Coordinador" && u.rol === "Administrador"
-                  ? []
-                  : [
-                      {
-                        label: "Editar",
-                        icon: Pencil,
-                        onSelect: () => setEditar(u),
-                      },
-                    ]),
+                {
+                  label: "Editar",
+                  icon: Pencil,
+                  onSelect: () => setEditar(u),
+                },
                 {
                   label:
                     estadoDe(u) === "pendiente"
@@ -345,6 +344,7 @@ function UsuarioForm({
     rol: usuario?.rol ?? "",
     desde: usuario?.vigenciaDesde ?? "",
     hasta: usuario?.vigenciaHasta ?? "",
+    usaAppCampo: Boolean(usuario?.usaAppCampo || usuario?.rol === "Promotor"),
     acceso: (usuario?.accesoPermanente ? "permanente" : "campana") as Acceso,
   })
   const [intento, setIntento] = useState(false)
@@ -359,13 +359,15 @@ function UsuarioForm({
         ? "El fin no puede ser antes del inicio"
         : undefined,
   }
+  const habilitaApp = f.rol === "Promotor" || f.usaAppCampo
   const datos = () => ({
     nombre: f.nombre.trim(),
     email: f.email.trim().toLowerCase(),
     rol: f.rol as Usuario["rol"],
     vigenciaDesde: f.desde || null,
     vigenciaHasta: f.hasta || null,
-    accesoPermanente: f.rol === "Promotor" && f.acceso === "permanente",
+    usaAppCampo: habilitaApp,
+    accesoPermanente: habilitaApp && f.acceso === "permanente",
   })
   const guardar = useMutation({
     mutationFn: async () => {
@@ -490,7 +492,28 @@ function UsuarioForm({
             )}
           </Field>
         </div>
-        {f.rol === "Promotor" && (
+        {f.rol && f.rol !== "Promotor" && (
+          <div className="space-y-1 border-t border-zinc-100 pt-4">
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-zinc-800">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-zinc-900"
+                checked={f.usaAppCampo}
+                onChange={(e) => setF({ ...f, usaAppCampo: e.target.checked })}
+              />
+              <span>
+                <span className="block font-medium">
+                  También usa la app de campo (doble rol)
+                </span>
+                <span className="block text-xs text-zinc-500">
+                  Permite entrar a la app Android como promotor y ver el código de
+                  acceso de cada campaña.
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
+        {habilitaApp && (
           <div className="space-y-1.5 border-t border-zinc-100 pt-4">
             <p className="text-[13px] font-medium text-zinc-700">
               Entrada a la app

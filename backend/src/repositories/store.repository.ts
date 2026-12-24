@@ -70,6 +70,13 @@ function sanitizeStore(state: StoreState): StoreState {
   normalizarAccesos(state);
   normalizarEncuestas(state);
   for (const r of state.records || []) if (r.origen === 'WEB_MANUAL') r.origen = 'IMPORTACION_EXCEL';
+  // Acuerdo reunión 16/12: el código de ASPERSUD es 803 (no 804)
+  for (const ce of state.cecos || []) {
+    if (ce.codigo === '804' && /aspersud/i.test(ce.proyecto)) ce.codigo = '803';
+  }
+  for (const camp of state.campanas || []) {
+    if (camp.cecoCodigo === '804' && /aspersud/i.test(camp.cecoProyecto || '')) camp.cecoCodigo = '803';
+  }
   return state;
 }
 

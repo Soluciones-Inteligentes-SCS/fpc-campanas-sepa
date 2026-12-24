@@ -12,7 +12,7 @@ const ROLES = ['Administrador', 'Coordinador', 'Promotor'] as const;
 const actorRol = (req: Request) => (req as any).authUser?.rol as string | undefined;
 
 export async function createUsuario(req: Request, res: Response) {
-  const { nombre, username, email, rol, activo, password, vigenciaDesde, vigenciaHasta, accesoPermanente } = req.body;
+  const { nombre, username, email, rol, activo, password, vigenciaDesde, vigenciaHasta, accesoPermanente, usaAppCampo } = req.body;
   const vigencia = limpiarVigencia(vigenciaDesde, vigenciaHasta);
   if (!vigencia) return res.status(400).json({ error: 'INVALID_PERIOD' });
   if (rol !== undefined && !ROLES.includes(rol)) return res.status(400).json({ error: 'INVALID_ROLE' });
@@ -50,7 +50,8 @@ export async function createUsuario(req: Request, res: Response) {
     setupTokenExpiresAt: invite.expiresAt,
     vigenciaDesde: vigencia.desde,
     vigenciaHasta: vigencia.hasta,
-    accesoPermanente: Boolean(accesoPermanente),
+    usaAppCampo: (rol || 'Promotor') === 'Promotor' ? true : Boolean(usaAppCampo),
+    accesoPermanente: ((rol || 'Promotor') === 'Promotor' || Boolean(usaAppCampo)) && Boolean(accesoPermanente),
   };
   if (store.usuarios.some((u) => u.email === nuevo.email || u.username === nuevo.username))
     return res.status(409).json({ error: 'USER_EXISTS' });
@@ -84,6 +85,8 @@ export async function createUsuario(req: Request, res: Response) {
 export async function regenerateUsuarioInvite(req: Request, res: Response) {
   const u = store.usuarios.find((x) => x.id === req.params.id);
   if (!u) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (actorRol(req) === 'Coordinador' && u.rol === 'Administrador')
+    return res.status(403).json({ error: 'FORBIDDEN_ROLE' });
 
   const invite = generateInviteSetupToken();
   u.setupTokenHash = invite.tokenHash;
@@ -120,6 +123,8 @@ export async function regenerateUsuarioInvite(req: Request, res: Response) {
 export function toggleUsuario(req: Request, res: Response) {
   const u = store.usuarios.find((x) => x.id === req.params.id);
   if (!u) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (actorRol(req) === 'Coordinador' && u.rol === 'Administrador')
+    return res.status(403).json({ error: 'FORBIDDEN_ROLE' });
   u.activo = Boolean(req.body.activo);
   saveStore();
   const {
@@ -249,7 +254,14 @@ export function updateUsuario(req: Request, res: Response) {
   u.rol = rol as (typeof ROLES)[number];
   u.vigenciaDesde = vigencia.desde;
   u.vigenciaHasta = vigencia.hasta;
-  if ('accesoPermanente' in body) u.accesoPermanente = Boolean(body.accesoPermanente);
+  if ('usaAppCampo' in body) {
+    u.usaAppCampo = u.rol === 'Promotor' ? true : Boolean(body.usaAppCampo);
+  } else if (u.rol === 'Promotor') {
+    u.usaAppCampo = true;
+  }
+  const habilitadoApp = u.rol === 'Promotor' || Boolean(u.usaAppCampo);
+  if (!habilitadoApp) u.accesoPermanente = false;
+  else if ('accesoPermanente' in body) u.accesoPermanente = Boolean(body.accesoPermanente);
   if ('activo' in body) u.activo = Boolean(body.activo);
   saveStore();
   const { passwordHash: _omitted, setupTokenHash: _sth, ...safeUser } = u;

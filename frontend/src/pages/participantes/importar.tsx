@@ -28,6 +28,9 @@ type Fila = {
   dni: string
   nombre: string
   telefono: string
+  contactoSecundario: string
+  tipoContactoSecundario: string
+  telefonoSecundario: string
   resultado: string
   consentimiento: string
   problemas: string[]
@@ -59,7 +62,7 @@ export default function ImportarParticipantesPage() {
     () =>
       new Set(
         data?.store.records
-          .filter((r) => r.campaignId === campanaId)
+          .filter((r) => r.campaignId === campanaId && r.dni)
           .map((r) => r.dni) ?? [],
       ),
     [data, campanaId],
@@ -67,9 +70,13 @@ export default function ImportarParticipantesPage() {
   const grupos = useMemo(() => {
     const f = filas ?? []
     return {
-      listas: f.filter((x) => !x.problemas.length && !existentes.has(x.dni)),
+      listas: f.filter(
+        (x) => !x.problemas.length && (!x.dni || !existentes.has(x.dni)),
+      ),
       problemas: f.filter((x) => x.problemas.length),
-      existentes: f.filter((x) => !x.problemas.length && existentes.has(x.dni)),
+      existentes: f.filter(
+        (x) => !x.problemas.length && !!x.dni && existentes.has(x.dni),
+      ),
     }
   }, [filas, existentes])
 
@@ -80,9 +87,12 @@ export default function ImportarParticipantesPage() {
         grupos.listas.map<FilaImportacion>((f) => {
           const r = leerResultado(f.resultado)
           return {
-            documento_identidad: f.dni,
+            documento_identidad: f.dni || undefined,
             nombres: f.nombre,
             telefono: f.telefono || undefined,
+            contacto_secundario: f.contactoSecundario || undefined,
+            tipo_contacto_secundario: f.tipoContactoSecundario || undefined,
+            telefono_secundario: f.telefonoSecundario || undefined,
             resultado: r ? A_API[r] : undefined,
             consentimiento: /^no$/i.test(f.consentimiento)
               ? "No"
@@ -130,18 +140,22 @@ export default function ImportarParticipantesPage() {
           /[^\d+]/g,
           "",
         )
+        const contactoSecundario = columna(c, "contacto_secundario", "otro_contacto")
+        const tipoContactoSecundario = columna(c, "tipo_contacto", "relacion")
+        const telefonoSecundario = columna(c, "telefono_secundario", "celular_secundario").replace(
+          /[^\d+]/g,
+          "",
+        )
         const resultado = columna(c, "resultado")
         const consentimiento = columna(c, "consentimiento")
         const problemas: string[] = []
-        if (!/^\d{8,9}$/.test(dni))
-          problemas.push(
-            dni
-              ? "Documento con dígitos de más o de menos"
-              : "Falta el documento",
-          )
+        if (dni && !/^\d{8,9}$/.test(dni))
+          problemas.push("Documento con dígitos de más o de menos")
         if (!nombre) problemas.push("Falta el nombre")
         if (telefono && !/^(\+?51)?9\d{8}$/.test(telefono))
           problemas.push("Celular no válido")
+        if (telefonoSecundario && !/^(\+?51)?9\d{8}$/.test(telefonoSecundario))
+          problemas.push("Celular secundario no válido")
         if (leerResultado(resultado) === undefined)
           problemas.push(`Resultado «${resultado}» no reconocido`)
         if (dni && vistos.has(dni))
@@ -152,6 +166,9 @@ export default function ImportarParticipantesPage() {
           dni,
           nombre,
           telefono,
+          contactoSecundario,
+          tipoContactoSecundario,
+          telefonoSecundario,
           resultado,
           consentimiento,
           problemas,
@@ -210,9 +227,12 @@ export default function ImportarParticipantesPage() {
                   void descargar("plantilla-participantes.xlsx", {
                     Participantes: [
                       {
-                        Documento: "",
+                        "Documento (opcional)": "",
                         Nombres: "",
-                        Telefono: "",
+                        "Telefono (opcional)": "",
+                        "Contacto secundario": "",
+                        "Tipo contacto (Familiar/Enfermera)": "",
+                        "Telefono secundario": "",
                         "Resultado (Negativo, Sospechoso o Positivo)": "",
                         "Consentimiento (Sí o No)": "",
                       },
@@ -223,8 +243,8 @@ export default function ImportarParticipantesPage() {
                 Descargar plantilla
               </Button>
               <p className="mt-1.5 text-xs text-zinc-500">
-                Documento y nombres son obligatorios. El resultado puede quedar
-                vacío.
+                Solo nombres es obligatorio. Documento, celular y resultado son
+                opcionales.
               </p>
             </div>
             <Field label="Archivo lleno" error={errorArchivo}>

@@ -1,4 +1,4 @@
-import { api, token } from "./client"
+import { API_BASE, ApiError, api, token } from "./client"
 import type {
   Bootstrap,
   Campana,
@@ -121,12 +121,53 @@ export const campanas = {
       `/campanas/${encodeURIComponent(id)}/codigo`,
       { method: "POST" },
     ),
+  subirAdjuntoGrupal: async (id: string, file: File): Promise<Campana> => {
+    const headers = new Headers()
+    const jwt = token.get()
+    if (jwt) headers.set("Authorization", `Bearer ${jwt}`)
+    headers.set("Content-Type", file.type || "application/octet-stream")
+    headers.set("X-File-Name", encodeURIComponent(file.name))
+    const res = await fetch(
+      `${API_BASE}/api/web/campanas/${encodeURIComponent(id)}/encuestas/grupal/adjunto`,
+      {
+        method: "PUT",
+        headers,
+        credentials: "include",
+        body: await file.arrayBuffer(),
+      },
+    )
+    const data = await res.json().catch(() => null)
+    if (!res.ok) throw new ApiError(res.status, data)
+    return data as Campana
+  },
+  abrirAdjuntoGrupal: async (id: string): Promise<void> => {
+    const headers = new Headers()
+    const jwt = token.get()
+    if (jwt) headers.set("Authorization", `Bearer ${jwt}`)
+    const res = await fetch(
+      `${API_BASE}/api/web/campanas/${encodeURIComponent(id)}/encuestas/grupal/adjunto`,
+      { headers, credentials: "include" },
+    )
+    if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    window.open(url, "_blank", "noopener,noreferrer")
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  },
+  quitarAdjuntoGrupal: (id: string) =>
+    api<Campana>(
+      `/campanas/${encodeURIComponent(id)}/encuestas/grupal/adjunto`,
+      { method: "DELETE" },
+    ),
 }
 
 export type FilaImportacion = {
-  documento_identidad: string
+  documento_identidad?: string
   nombres: string
   telefono?: string
+  contacto_secundario?: string
+  tipo_contacto_secundario?: string
+  telefono_secundario?: string
   resultado?: "Sospecha" | "Positivo" | "Negativo"
   seguimiento?: "Sí" | "No"
   consentimiento?: "Sí" | "No"
@@ -182,6 +223,7 @@ export const catalogos = {
     rol: string
     vigenciaDesde?: string | null
     vigenciaHasta?: string | null
+    usaAppCampo?: boolean
     accesoPermanente?: boolean
   }) =>
     api<Usuario & { setupToken: string; emailSent: boolean }>(
@@ -202,6 +244,7 @@ export const catalogos = {
       | "rol"
       | "vigenciaDesde"
       | "vigenciaHasta"
+      | "usaAppCampo"
       | "accesoPermanente"
     >,
   ) => api<Usuario>(`/catalogos/usuarios/${id}`, { method: "PUT", body: u }),

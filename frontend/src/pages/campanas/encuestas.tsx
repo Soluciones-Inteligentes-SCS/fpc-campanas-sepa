@@ -4,6 +4,8 @@ import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
   ClipboardList,
+  ExternalLink,
+  Paperclip,
   Pencil,
   Printer,
   Smartphone,
@@ -51,6 +53,41 @@ export function EncuestasCampana({
     onError: (e) =>
       toast.error("No se pudo quitar", { description: e.message }),
   })
+  const subirAdjunto = useMutation({
+    mutationFn: (file: File) => api.subirAdjuntoGrupal(c.id, file),
+    onSuccess: async () => {
+      await refrescar()
+      toast.success("Instrumento adjuntado como verificable")
+    },
+    onError: (e) =>
+      toast.error("No se pudo adjuntar el archivo", { description: e.message }),
+  })
+  const quitarAdjunto = useMutation({
+    mutationFn: () => api.quitarAdjuntoGrupal(c.id),
+    onSuccess: async () => {
+      await refrescar()
+      toast.success("Adjunto eliminado")
+    },
+    onError: (e) =>
+      toast.error("No se pudo quitar el adjunto", { description: e.message }),
+  })
+
+  function manejarAdjunto(file?: File | null) {
+    if (!file) return
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error("Archivo demasiado grande", {
+        description: "El tamaño máximo permitido es 3 MB (PDF, JPG o PNG).",
+      })
+      return
+    }
+    if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+      toast.error("Formato no permitido", {
+        description: "Solo se aceptan archivos PDF, JPG o PNG.",
+      })
+      return
+    }
+    subirAdjunto.mutate(file)
+  }
 
   const ind = c.encuestaIndividual
   const grp = c.encuestaGrupal
@@ -228,6 +265,70 @@ export function EncuestasCampana({
                   }
                   detalle={`${ambos.length} con ambos`}
                 />
+              </div>
+
+              <div className="rounded-[14px] bg-zinc-50 px-3.5 py-3 ring-1 ring-zinc-200/70">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-zinc-700">
+                      Verificable del instrumento (foto o PDF · máx. 3 MB)
+                    </p>
+                    <p className="truncate text-xs text-zinc-500">
+                      {grp.adjunto
+                        ? `${grp.adjunto.nombre} · ${(grp.adjunto.tamano / 1024).toFixed(0)} KB`
+                        : "Opcional: adjunta el archivo o foto del test impreso."}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {grp.adjunto && (
+                      <Button
+                        icon={ExternalLink}
+                        onClick={() =>
+                          void api
+                            .abrirAdjuntoGrupal(c.id)
+                            .catch((e) =>
+                              toast.error("No se pudo abrir el adjunto", {
+                                description: e.message,
+                              }),
+                            )
+                        }
+                      >
+                        Ver archivo
+                      </Button>
+                    )}
+                    {opera && (
+                      <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[10px] bg-white px-3 text-sm font-medium text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50">
+                        <Paperclip className="size-3.5" />
+                        <span>
+                          {subirAdjunto.isPending
+                            ? "Subiendo…"
+                            : grp.adjunto
+                              ? "Reemplazar"
+                              : "Adjuntar"}
+                        </span>
+                        <input
+                          type="file"
+                          className="sr-only"
+                          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                          disabled={subirAdjunto.isPending}
+                          onChange={(e) => {
+                            manejarAdjunto(e.target.files?.[0])
+                            e.target.value = ""
+                          }}
+                        />
+                      </label>
+                    )}
+                    {opera && grp.adjunto && (
+                      <Button
+                        icon={Trash2}
+                        disabled={quitarAdjunto.isPending}
+                        onClick={() => quitarAdjunto.mutate()}
+                      >
+                        Quitar
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           ) : (

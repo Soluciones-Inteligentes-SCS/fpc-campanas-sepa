@@ -24,6 +24,7 @@ const CAMPOS: (keyof DatosEmbudo)[] = [
   "evaluados",
   "diagnosticoSospecha",
   "enColaSepa",
+  "enroladosSepa",
   "previos",
   "intentos",
 ]
@@ -219,6 +220,70 @@ export default function IndicadoresPage() {
             </ul>
           </Card>
         </div>
+
+        <Card
+          title="Enrolamiento en SEPA"
+          description="Cuántos de los casos derivados lograron enrolarse en el programa SEPA (independiente del embudo principal)."
+        >
+          {(() => {
+            const derivados = vista.embudo.enColaSepa
+            const enrolados = vista.embudo.enroladosSepa
+            const noEnrolados = Object.values(vista.embudo.cierres ?? {}).reduce(
+              (a, b) => a + b,
+              0,
+            )
+            const enGestion = Math.max(0, derivados - enrolados - noEnrolados)
+            if (!data.sync.configured && derivados === 0) {
+              return (
+                <p className="text-[13px] text-zinc-500">
+                  Disponible automáticamente al conectar el servidor con el
+                  programa SEPA. Aquí verás la tasa de enrolamiento sobre los
+                  casos derivados.
+                </p>
+              )
+            }
+            return (
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-center">
+                <Pastel
+                  total="casos derivados"
+                  vacio="Aún no hay casos derivados a SEPA en este alcance."
+                  porciones={[
+                    {
+                      id: "enrolados",
+                      label: "Enrolados en SEPA",
+                      color: "#0f766e",
+                      valor: enrolados,
+                      to: "/sepa/seguimiento",
+                    },
+                    {
+                      id: "en-gestion",
+                      label: "En gestión SEPA",
+                      color: "#2563eb",
+                      valor: enGestion,
+                      to: "/sepa/seguimiento",
+                    },
+                    {
+                      id: "no-enrolados",
+                      label: "No enrolados / cerrados",
+                      color: "#a1a1aa",
+                      valor: noEnrolados,
+                      to: "/sepa/seguimiento",
+                    },
+                  ]}
+                />
+                <div className="rounded-[14px] bg-zinc-50 p-4 ring-1 ring-zinc-200/70">
+                  <p className="text-xs text-zinc-500">Tasa de enrolamiento</p>
+                  <p className="mt-1 text-2xl font-semibold text-zinc-900 tabular-nums">
+                    {porcentaje(enrolados, derivados)}
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500 tabular-nums">
+                    {numero(enrolados)} de {numero(derivados)} derivados
+                  </p>
+                </div>
+              </div>
+            )
+          })()}
+        </Card>
 
         <Card
           title="Comparación"

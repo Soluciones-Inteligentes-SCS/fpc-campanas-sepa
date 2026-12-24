@@ -94,7 +94,7 @@ export const openApiSpec = {
         type: 'object',
         required: ['code', 'name'],
         properties: {
-          code: { type: 'string', example: '804' },
+          code: { type: 'string', example: '803' },
           name: { type: 'string', example: 'PROYECTO SEPA' },
         },
       },
@@ -697,7 +697,7 @@ export const openApiSpec = {
                 properties: {
                   nombre: { type: 'string', example: 'Campaña Preventiva Comas 2026' },
                   tipo: { type: 'string', example: 'Campaña de salud' },
-                  cecoCodigo: { type: 'string', example: '804' },
+                  cecoCodigo: { type: 'string', example: '803' },
                   visibleApp: { type: 'boolean', example: true },
                   intervenciones: {
                     type: 'array',

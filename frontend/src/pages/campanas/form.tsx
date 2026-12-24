@@ -573,7 +573,7 @@ function Formulario({
             title="Qué se ofrece"
             icon={FlaskConical}
             tone="teal"
-            description="Las pruebas de tamizaje que se toman. El tipo de ficha sale de lo que agregues."
+            description="Las pruebas de tamizaje que se toman. La ficha de evaluación sale de lo que agregues."
           >
             <div className="space-y-5" data-campo="ofrece">
               <div>

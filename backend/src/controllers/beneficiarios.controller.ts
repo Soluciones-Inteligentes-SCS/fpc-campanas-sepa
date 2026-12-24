@@ -37,6 +37,20 @@ export function updateBeneficiario(req: Request, res: Response) {
   const updated: UnifiedBeneficiaryRecord = {
     ...current,
     phone: typeof body.phone === 'string' ? body.phone.trim() : current.phone,
+    extraContactName:
+      'extraContactName' in body
+        ? (typeof body.extraContactName === 'string' && body.extraContactName.trim() ? body.extraContactName.trim() : null)
+        : current.extraContactName,
+    extraContactRelation:
+      'extraContactRelation' in body
+        ? (typeof body.extraContactRelation === 'string' && body.extraContactRelation.trim()
+            ? body.extraContactRelation.trim()
+            : null)
+        : (current.extraContactRelation ?? null),
+    extraPhone:
+      'extraPhone' in body
+        ? (typeof body.extraPhone === 'string' && body.extraPhone.trim() ? body.extraPhone.trim() : null)
+        : current.extraPhone,
     fullName: typeof body.fullName === 'string' ? body.fullName.trim() : current.fullName,
     dni: typeof body.dni === 'string' ? body.dni.trim() : current.dni,
     documentType: body.documentType ?? current.documentType,
@@ -73,9 +87,12 @@ export function importBeneficiarios(req: Request, res: Response) {
   const { campaignId, rows } = req.body as {
     campaignId: string;
     rows: {
-      documento_identidad: string;
+      documento_identidad?: string;
       nombres: string;
       telefono?: string;
+      contacto_secundario?: string;
+      tipo_contacto_secundario?: string;
+      telefono_secundario?: string;
       resultado?: 'Sospecha' | 'Positivo' | 'Negativo';
       seguimiento?: 'Sí' | 'No';
       consentimiento?: 'Sí' | 'No';
@@ -93,7 +110,7 @@ export function importBeneficiarios(req: Request, res: Response) {
   const created: UnifiedBeneficiaryRecord[] = [];
 
   for (const row of rows) {
-    if (!row.documento_identidad || !row.nombres) continue;
+    if (!row.nombres || !String(row.nombres).trim()) continue;
     const mapRes: Record<string, 'SUSPECTED' | 'POSITIVE' | 'NEGATIVE'> = {
       Sospecha: 'SUSPECTED',
       Positivo: 'POSITIVE',
@@ -112,7 +129,7 @@ export function importBeneficiarios(req: Request, res: Response) {
       campaignId,
       workdayId: 'wd-import',
       form: campana?.form || 'ADULT',
-      dni: String(row.documento_identidad).trim(),
+      dni: String(row.documento_identidad || '').trim(),
       fullName: String(row.nombres).trim(),
       phone: String(row.telefono || '').trim(),
       sex: null,
@@ -121,8 +138,9 @@ export function importBeneficiarios(req: Request, res: Response) {
       heightCm: null,
       insurance: 'SIS',
       guardianName: null,
-      extraContactName: null,
-      extraPhone: null,
+      extraContactName: row.contacto_secundario ? String(row.contacto_secundario).trim() : null,
+      extraContactRelation: row.tipo_contacto_secundario ? String(row.tipo_contacto_secundario).trim() : null,
+      extraPhone: row.telefono_secundario ? String(row.telefono_secundario).trim() : null,
       priorSymptoms: null,
       testTaken: Boolean(screeningResult),
       screeningResult,

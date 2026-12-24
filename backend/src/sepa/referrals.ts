@@ -5,15 +5,28 @@ import type { UnifiedBeneficiaryRecord as Record } from '../seed-data';
 import { eligible } from '../services/evidence';
 import { configured } from './client';
 
+const validPhone = (v?: string | null) => /^(\+51)?9\d{8}$/.test(String(v ?? '').trim());
+const allowWithoutDocument = () => process.env.SEPA_ALLOW_WITHOUT_DOCUMENT === 'true';
+
+export function effectivePhone(r: Record): { phone: string; isSecondary: boolean; contactLabel?: string } | null {
+  if (validPhone(r.phone)) return { phone: r.phone.trim(), isSecondary: false };
+  if (validPhone(r.extraPhone)) {
+    const label = [r.extraContactRelation, r.extraContactName].filter(Boolean).join(' · ') || undefined;
+    return { phone: r.extraPhone!.trim(), isSecondary: true, contactLabel: label };
+  }
+  return null;
+}
+
 export function missing(r: Record) {
   const reasons: string[] = [];
   if (!eligible(r.screeningResult)) reasons.push('Resultado no elegible');
   if (!r.fullName?.trim()) reasons.push('Nombre');
   const minor = r.form === 'CHILD' || (r.age !== null && r.age !== undefined && r.age < 18);
   if (minor && !r.guardianName?.trim()) reasons.push('Acompañante');
-  if (!/^(\+51)?9\d{8}$/.test(r.phone?.trim())) reasons.push(minor ? 'Celular del acompañante' : 'Celular');
-  if (!((r.documentType ?? 'DNI') === 'DNI' ? /^\d{8}$/ : /^\d{9}$/).test(r.dni?.trim()))
-    reasons.push('Documento');
+  if (!effectivePhone(r)) reasons.push(minor ? 'Celular del acompañante' : 'Celular');
+  const cleanDni = String(r.dni ?? '').trim();
+  const validDoc = ((r.documentType ?? 'DNI') === 'DNI' ? /^\d{8}$/ : /^\d{9}$/).test(cleanDni);
+  if (cleanDni ? !validDoc : !allowWithoutDocument()) reasons.push('Documento');
   if (!r.evidenceId || r.consentStatus !== 'SIGNED') reasons.push('Constancia firmada');
   if (['SENT', 'REJECTED', 'ENROLLED'].includes(r.sepaStatus))
     reasons.push('Conciliar registro histórico');
@@ -67,15 +80,24 @@ export async function derivarSepa(req: Request, res: Response) {
         continue;
       }
       const id = prior?.id ?? randomUUID();
+      const contact = effectivePhone(r);
       const payload = {
         externalReferralId: id,
         participant: {
           id: participante,
           fullName: r.fullName.trim(),
-          // En menores es el celular del acompañante.
-          phone: r.phone.trim(),
-          documentType: r.documentType ?? 'DNI',
-          documentNumber: r.dni.trim(),
+          // En menores es el celular del acompañante; si no tiene celular propio, se usa el contacto secundario.
+          phone: contact?.phone ?? r.phone.trim(),
+          ...(contact?.isSecondary
+            ? {
+                secondaryContact: {
+                  name: r.extraContactName?.trim() || null,
+                  relation: r.extraContactRelation?.trim() || null,
+                },
+              }
+            : {}),
+          documentType: r.dni?.trim() ? (r.documentType ?? 'DNI') : null,
+          documentNumber: r.dni?.trim() || null,
         },
         campaign: {
           id: c.id,

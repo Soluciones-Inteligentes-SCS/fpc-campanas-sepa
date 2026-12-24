@@ -145,12 +145,9 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        element: <Solo roles={["Administrador"]} />,
-        children: [{ path: "/admin/usuarios", element: <UsuariosPage /> }],
-      },
-      {
         element: <Solo roles={["Administrador", "Coordinador"]} />,
         children: [
+          { path: "/admin/usuarios", element: <UsuariosPage /> },
           { path: "/configuracion/:catalogo?", element: <ConfiguracionPage /> },
         ],
       },

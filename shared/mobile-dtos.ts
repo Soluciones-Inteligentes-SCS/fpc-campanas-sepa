@@ -178,6 +178,8 @@ export interface CampaignDto {
   individualSurvey?: IndividualSurveyDto | null;
   /** Test grupal impreso: la app solo pide el puntaje pre y post (0 a maxScore). */
   groupTest?: { maxScore: number } | null;
+  /** Código de acceso de la campaña: se envía solo a Coordinador o Administrador (nunca a Promotor). */
+  accessCode?: string;
   activities?: ActivityDto[];
 }
 
@@ -215,6 +217,7 @@ export interface ParticipantDto {
   guardianName: string | null;
   guardianRelationship: string | null;
   extraContactName: string | null;
+  extraContactRelation?: string | null;
   extraPhone: string | null;
   testTaken: boolean | null;
   examsTaken: string[];
@@ -298,6 +301,7 @@ export interface RecordDto {
   insurance: InsuranceType | null;
   guardianName: string | null;
   extraContactName: string | null;
+  extraContactRelation?: string | null;
   extraPhone: string | null;
   priorSymptoms: string | null;
   testTaken: boolean | null;

@@ -373,7 +373,7 @@ function Resumen({
                 )}
               </div>,
             ],
-            ["Tipo de ficha", FICHA[c.form]],
+            ["Ficha de evaluación", FICHA[c.form]],
             ...(caravana
               ? ([["Días", plural(c.actividades.length, "día", "días")]] as [
                   string,

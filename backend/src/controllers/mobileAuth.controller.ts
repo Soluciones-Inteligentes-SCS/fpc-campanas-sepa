@@ -39,15 +39,21 @@ function accesoDe(user: Usuario): MobileSessionDto['access'] {
   return { permanent: !!user.accesoPermanente, validUntil: tope ? finDia(tope) : null };
 }
 
+const mobileRoleOf = (rol: Usuario['rol']): MobileSessionDto['user']['role'] =>
+  rol === 'Administrador' ? 'ADMINISTRADOR' : rol === 'Coordinador' ? 'COORDINADOR' : 'PROMOTER';
+
+const canUseMobileApp = (u: Usuario) =>
+  u.rol === 'Promotor' || Boolean(u.usaAppCampo) || Boolean(u.accesoPermanente) || store.campanas.some((c) => integrante(c, u.id));
+
 function sessionFor(user: Usuario): MobileSessionDto {
   return {
     accessToken: pool
-      ? signJwtToken({ ...user, rol: 'Promotor' }, true).token
+      ? signJwtToken(user, true).token
       : `fpc-access-${crypto.randomUUID()}`,
     refreshToken: pool
-      ? signJwtToken({ ...user, rol: 'Promotor' }, true, true).token
+      ? signJwtToken(user, true, true).token
       : `fpc-refresh-${crypto.randomUUID()}`,
-    user: { id: user.id, name: user.nombre, email: user.email, role: 'PROMOTER' },
+    user: { id: user.id, name: user.nombre, email: user.email, role: mobileRoleOf(user.rol) },
     serverTime: new Date().toISOString(),
     access: accesoDe(user),
   };
@@ -77,6 +83,7 @@ export function mobileLogin(req: Request, res: Response) {
   }
   if (!user.activo) return res.status(403).json({ error: 'ACCOUNT_DISABLED' });
   if (!usuarioVigente(user)) return res.status(403).json({ error: 'ACCOUNT_OUT_OF_PERIOD' });
+  if (!canUseMobileApp(user)) return res.status(403).json({ error: 'MOBILE_ACCESS_DISABLED' });
 
   if (!user.accesoPermanente) {
     const code = normalizarCodigo(accessCode);

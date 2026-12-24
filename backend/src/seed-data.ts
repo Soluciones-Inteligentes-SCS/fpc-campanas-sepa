@@ -52,10 +52,21 @@ export interface EncuestaCampana {
   aplicar: number;
 }
 
+/** Verificable adjunto (PDF o imagen ≤ 3 MB) del test grupal impreso. */
+export interface AdjuntoEncuesta {
+  id: string;
+  nombre: string;
+  mime: string;
+  tamano: number;
+  subido: string;
+}
+
 /** Test grupal impreso (pre y post, sobre 20). El banco es opcional: es constancia y fuente de las fichas. */
 export interface EncuestaGrupal extends EncuestaCampana {
   /** true: el pre y el post llevan las mismas preguntas; false: se sortean por separado. */
   mismoSorteo: boolean;
+  /** Foto o PDF del instrumento impreso como verificable para financiadores. */
+  adjunto?: AdjuntoEncuesta | null;
 }
 
 /** Integrante del equipo de campo y su ventana de acceso a la app. */
@@ -128,6 +139,8 @@ export interface UnifiedBeneficiaryRecord {
   insurance: 'SIS' | 'ESSALUD' | 'OTHER' | null;
   guardianName: string | null;
   extraContactName: string | null;
+  /** Tipo/relación del contacto secundario (ej. Familiar, Enfermera, Personal de salud). */
+  extraContactRelation?: string | null;
   extraPhone: string | null;
   priorSymptoms: string | null;
   testTaken: boolean | null;
@@ -181,6 +194,8 @@ export interface StoreState {
     vigenciaHasta?: string | null;
     /** Entra a la app sin código de campaña y ve todas las campañas publicadas. */
     accesoPermanente?: boolean;
+    /** Doble rol: habilita a un Coordinador o Administrador para entrar también a la app de campo. */
+    usaAppCampo?: boolean;
   }[];
   auditoriaAccesos?: {
     id: string;
@@ -231,7 +246,7 @@ export const initialSeedState: StoreState = {
     { id: 4, nombre: 'Sensibilización y Charlas', esCaravana: false, activo: true },
   ],
   cecos: [
-    { codigo: '804', proyecto: 'ASPERSUD', descripcion: 'Asociación Peruana de Salud y Desarrollo', activo: true },
+    { codigo: '803', proyecto: 'ASPERSUD', descripcion: 'Asociación Peruana de Salud y Desarrollo', activo: true },
     { codigo: '802', proyecto: 'MSD', descripcion: 'Fondo de prevención oncológica comunitaria MSD', activo: true },
     { codigo: '801', proyecto: 'FPC', descripcion: 'Fondos propios Fundación Peruana de Cáncer', activo: true },
   ],
@@ -443,7 +458,7 @@ export const initialSeedState: StoreState = {
       id: 'CAM-026',
       nombre: 'Prevención Integral 2026',
       tipo: 'Campaña de salud',
-      cecoCodigo: '804',
+      cecoCodigo: '803',
       cecoProyecto: 'ASPERSUD',
       visibleApp: true,
       form: 'ADULT',
@@ -498,7 +513,7 @@ export const initialSeedState: StoreState = {
       id: 'CAM-024',
       nombre: 'Educación y Prevención',
       tipo: 'Sensibilización y Charlas',
-      cecoCodigo: '804',
+      cecoCodigo: '803',
       cecoProyecto: 'ASPERSUD',
       visibleApp: true,
       form: 'AWARENESS',
@@ -650,7 +665,7 @@ export const initialSeedState: StoreState = {
       id: 'CAM-021',
       nombre: 'Tamizaje Mama SJL',
       tipo: 'Campaña de salud',
-      cecoCodigo: '804',
+      cecoCodigo: '803',
       cecoProyecto: 'ASPERSUD',
       visibleApp: true,
       form: 'ADULT',
@@ -704,7 +719,7 @@ export const initialSeedState: StoreState = {
       id: 'CAM-019',
       nombre: 'Caravana Sur',
       tipo: 'Caravanas',
-      cecoCodigo: '804',
+      cecoCodigo: '803',
       cecoProyecto: 'ASPERSUD',
       visibleApp: true,
       form: 'CHILD',

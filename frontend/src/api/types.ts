@@ -28,6 +28,8 @@ export interface Usuario {
   vigenciaHasta?: string | null
   /** Entra a la app sin código y ve todas las campañas publicadas. */
   accesoPermanente?: boolean
+  /** Doble rol: habilita a Coordinador o Administrador para operar también en la app de campo. */
+  usaAppCampo?: boolean
 }
 
 export type ModoAcceso = "CAMPANA" | "MARGEN" | "RANGO" | "SIN_LIMITE"
@@ -141,9 +143,19 @@ export interface EncuestaCampana {
   aplicar: number
 }
 
+/** Verificable adjunto (PDF/imagen ≤ 3 MB) del test grupal. */
+export interface AdjuntoEncuesta {
+  id: string
+  nombre: string
+  mime: string
+  tamano: number
+  subido: string
+}
+
 /** Test grupal impreso, pre y post sobre 20. */
 export interface EncuestaGrupal extends EncuestaCampana {
   mismoSorteo: boolean
+  adjunto?: AdjuntoEncuesta | null
 }
 
 export interface Campana {
@@ -221,6 +233,7 @@ export interface Participante {
   insurance: "SIS" | "ESSALUD" | "OTHER" | null
   guardianName: string | null
   extraContactName: string | null
+  extraContactRelation?: string | null
   extraPhone: string | null
   priorSymptoms: string | null
   testTaken: boolean | null

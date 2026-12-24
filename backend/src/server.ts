@@ -39,7 +39,12 @@ app.get('/health', async (_req, res) => {
 });
 app.use(securityHeadersMiddleware);
 app.use(express.json({ limit: '15mb' }));
-app.use(express.raw({ type: ['image/png', 'audio/*', 'application/octet-stream'], limit: '15mb' }));
+app.use(
+  express.raw({
+    type: ['image/png', 'image/jpeg', 'application/pdf', 'audio/*', 'application/octet-stream'],
+    limit: '15mb',
+  })
+);
 
 // Documentación interactiva Swagger UI (`/api-docs`) y especificación JSON (`/api-docs.json`)
 app.get('/api-docs.json', (_req, res) => {

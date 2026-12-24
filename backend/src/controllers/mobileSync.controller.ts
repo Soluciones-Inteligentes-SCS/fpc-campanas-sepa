@@ -65,12 +65,15 @@ const canWrite = (req: Request, campaignId: string) => {
 };
 
 export async function mobileSyncPull(req: Request, res: Response) {
+  const user = userOf(req);
+  const puedeVerCodigo = user?.rol === 'Coordinador' || user?.rol === 'Administrador';
   const visibles = campaignsFor(req);
   const activeMobileCampaigns: CampaignDto[] = visibles.map(({ campana, ventana }) => ({
     ...projectToMobileCampaignDto(campana),
     access: ventanaIso(ventana),
     individualSurvey: aIndividualSurveyDto(campana.encuestaIndividual),
     groupTest: campana.encuestaGrupal ? { maxScore: MAX_GRUPAL } : null,
+    ...(puedeVerCodigo && campana.codigoAcceso ? { accessCode: campana.codigoAcceso } : {}),
   }));
 
   const activeCancerTypes = store.cancerTypes
@@ -218,6 +221,10 @@ export async function mobilePutRecord(req: Request, res: Response) {
     insurance: dto.insurance ?? null,
     guardianName: dto.guardianName ?? null,
     extraContactName: dto.extraContactName ?? null,
+    extraContactRelation:
+      dto.extraContactRelation !== undefined
+        ? dto.extraContactRelation
+        : (existing?.extraContactRelation ?? null),
     extraPhone: dto.extraPhone ?? null,
     priorSymptoms: dto.priorSymptoms ?? null,
     testTaken: dto.testTaken ?? null,

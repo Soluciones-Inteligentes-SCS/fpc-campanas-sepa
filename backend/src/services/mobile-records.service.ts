@@ -18,7 +18,7 @@ type Referral = { examen: string; delivery: string; sepa?: any; requestedAt?: st
 export const SECTIONS: Record<RecordSectionType, (keyof Rec)[]> = {
   document: ['documentType', 'dni'],
   identity: ['fullName', 'sex', 'age', 'insurance', 'weightKg', 'heightCm', 'priorSymptoms'],
-  contact: ['phone', 'extraContactName', 'extraPhone'],
+  contact: ['phone', 'extraContactName', 'extraContactRelation', 'extraPhone'],
   companion: ['guardianName', 'guardianRelationship'],
   consent: [
     'consentStatus',
@@ -182,6 +182,7 @@ export function toParticipant(r: Rec & { referrals?: Referral[] }): ParticipantD
     guardianName: r.guardianName,
     guardianRelationship: r.guardianRelationship ?? null,
     extraContactName: r.extraContactName,
+    extraContactRelation: r.extraContactRelation ?? null,
     extraPhone: r.extraPhone,
     testTaken: r.testTaken,
     examsTaken: r.examsTaken,
@@ -252,19 +253,21 @@ export function applySection(
     case 'document': {
       const type = oneOf(v.documentType, ['DNI', 'CE', 'CPP'] as const) ?? 'DNI';
       const dni = str(v.dni) ?? '';
-      if (!(type === 'DNI' ? /^\d{8}$/ : /^\d{9}$/).test(dni))
+      if (dni && !(type === 'DNI' ? /^\d{8}$/ : /^\d{9}$/).test(dni))
         throw new PatchError(400, 'INVALID_DOCUMENT');
       if (locks(current, refs).document && (dni !== current.dni || type !== (current.documentType ?? 'DNI')))
         throw new PatchError(423, 'SECTION_LOCKED');
-      const duplicate = store.records.some(
-        (r) =>
-          r.clientId !== current.clientId &&
-          r.campaignId === current.campaignId &&
-          r.dni === dni &&
-          (r.documentType ?? 'DNI') === type &&
-          (r.activityId ?? null) === (current.activityId ?? null),
-      );
-      if (duplicate) throw new PatchError(409, 'DUPLICATE_DOCUMENT');
+      if (dni) {
+        const duplicate = store.records.some(
+          (r) =>
+            r.clientId !== current.clientId &&
+            r.campaignId === current.campaignId &&
+            r.dni === dni &&
+            (r.documentType ?? 'DNI') === type &&
+            (r.activityId ?? null) === (current.activityId ?? null),
+        );
+        if (duplicate) throw new PatchError(409, 'DUPLICATE_DOCUMENT');
+      }
       next.documentType = type;
       next.dni = dni;
       break;
@@ -284,10 +287,11 @@ export function applySection(
     case 'contact': {
       const phone = str(v.phone) ?? '';
       const extra = strOrNull(v.extraPhone);
-      if ((phone && !/^9\d{8}$/.test(phone)) || (extra && !/^9\d{8}$/.test(extra)))
+      if ((phone && !/^(\+51)?9\d{8}$/.test(phone)) || (extra && !/^(\+51)?9\d{8}$/.test(extra)))
         throw new PatchError(400, 'INVALID_PHONE');
       next.phone = phone;
       next.extraContactName = strOrNull(v.extraContactName);
+      next.extraContactRelation = strOrNull(v.extraContactRelation);
       next.extraPhone = extra;
       break;
     }

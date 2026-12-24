@@ -4,12 +4,14 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { Download, Keyboard, Upload } from "lucide-react"
 import type { Bootstrap } from "@/api/types"
 import { Button, IconButton } from "@/components/ds/button"
+import { Card } from "@/components/ds/card"
 import { Chip } from "@/components/ds/badge"
 import { DataTable } from "@/components/ds/data-table"
 import { EmptyState } from "@/components/ds/empty-state"
 import { StatTile } from "@/components/ds/stat-tile"
 import { FiltroSelect, useFiltros } from "@/components/filtros"
 import { ErrorState, PageHeader, PageSkeleton } from "@/components/page"
+import { Pastel } from "@/components/pastel"
 import { useDatos, type Indices, useIndices } from "@/hooks/use-datos"
 import {
   DIAS_ATRASO,
@@ -150,6 +152,29 @@ export function ListaResultados({ campanaFija }: { campanaFija?: string }) {
     ...new Set(data.store.campanas.map((c) => c.region).filter(Boolean)),
   ].sort()
 
+  // Distribución para el gráfico pastel: abordados / tamizados con resultado / pendientes de resultado
+  const campIdsAlcance = new Set(
+    data.store.campanas
+      .filter(
+        (c) =>
+          (!campana || c.id === campana) && (!f.region || c.region === f.region),
+      )
+      .map((c) => c.id),
+  )
+  const recsAlcance = data.store.records.filter((r) =>
+    campIdsAlcance.has(r.campaignId),
+  )
+  const tamizadosConResultado = recsAlcance.filter(
+    (r) => !!r.screeningResult,
+  ).length
+  const abordadosSinPrueba = Math.max(
+    0,
+    recsAlcance.length - tamizadosConResultado - pendientes,
+  )
+  const qsAlcance = new URLSearchParams(
+    Object.entries({ campana, region: f.region }).filter(([, v]) => v),
+  ).toString()
+
   const accion = (
     <Button
       variant="dark"
@@ -175,19 +200,53 @@ export function ListaResultados({ campanaFija }: { campanaFija?: string }) {
         />
       )}
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2">
-        <StatTile
-          icon={FlaskConical}
-          label="Resultados pendientes"
-          value={pendientes}
-          hint={plural(grupos.length, "establecimiento", "establecimientos")}
-        />
-        <StatTile
-          icon={AlarmClock}
-          label="Atrasados"
-          value={atrasados.length}
-          hint={`Más de ${DIAS_ATRASO} días sin resultado`}
-        />
+      <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Card
+          title="Avance de tamizaje y resultados"
+          description="Distribución de participantes abordados frente a tamizados con resultado y pendientes."
+        >
+          <Pastel
+            total="abordados"
+            vacio="Aún no hay participantes registrados en este alcance."
+            porciones={[
+              {
+                id: "tamizados",
+                label: "Tamizados con resultado",
+                color: "#0f766e",
+                valor: tamizadosConResultado,
+                to: `/participantes?${[qsAlcance, "prueba=1"].filter(Boolean).join("&")}`,
+              },
+              {
+                id: "pendientes",
+                label: "Pendientes de resultado",
+                color: "#d97706",
+                valor: pendientes,
+                to: `/participantes?${[qsAlcance, "resultado=NONE"].filter(Boolean).join("&")}`,
+              },
+              {
+                id: "sin-prueba",
+                label: "Abordados sin prueba",
+                color: "#a1a1aa",
+                valor: abordadosSinPrueba,
+                to: `/participantes?${qsAlcance}`,
+              },
+            ]}
+          />
+        </Card>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+          <StatTile
+            icon={FlaskConical}
+            label="Resultados pendientes"
+            value={pendientes}
+            hint={plural(grupos.length, "establecimiento", "establecimientos")}
+          />
+          <StatTile
+            icon={AlarmClock}
+            label="Atrasados"
+            value={atrasados.length}
+            hint={`Más de ${DIAS_ATRASO} días sin resultado`}
+          />
+        </div>
       </div>
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">

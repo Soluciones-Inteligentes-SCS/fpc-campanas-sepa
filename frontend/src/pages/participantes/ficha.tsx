@@ -225,10 +225,14 @@ export default function FichaPage() {
               items={[
                 [
                   "Celular",
-                  <span className="inline-flex items-center gap-1.5 tabular-nums">
-                    <Phone className="size-3.5 text-zinc-400" />
-                    {celular(p.phone)}
-                  </span>,
+                  p.phone ? (
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <Phone className="size-3.5 text-zinc-400" />
+                      {celular(p.phone)}
+                    </span>
+                  ) : (
+                    <span className="text-zinc-400">Sin celular propio</span>
+                  ),
                 ],
                 ...(p.guardianName
                   ? ([["Acompañante", p.guardianName]] as [
@@ -237,9 +241,17 @@ export default function FichaPage() {
                     ][])
                   : []),
                 [
-                  "Otro contacto",
-                  p.extraContactName
-                    ? `${p.extraContactName} · ${celular(p.extraPhone)}`
+                  "Contacto secundario",
+                  p.extraContactName || p.extraPhone
+                    ? [
+                        p.extraContactName,
+                        p.extraContactRelation
+                          ? `(${p.extraContactRelation})`
+                          : "",
+                        p.extraPhone ? `· ${celular(p.extraPhone)}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")
                     : "Sin registrar",
                 ],
               ]}
@@ -365,6 +377,14 @@ function LineaTiempo({ p, idx }: { p: Participante; idx: Indices }) {
   )
 }
 
+const RELACIONES_CONTACTO = [
+  "Familiar",
+  "Enfermera",
+  "Personal de salud",
+  "Cuidador / Vecino",
+  "Otro",
+] as const
+
 function EditarContacto({
   p,
   onClose,
@@ -378,26 +398,42 @@ function EditarContacto({
     documentType: p.documentType ?? "DNI",
     dni: p.dni,
     phone: p.phone,
+    extraContactName: p.extraContactName ?? "",
+    extraContactRelation: p.extraContactRelation ?? "",
+    extraPhone: p.extraPhone ?? "",
   })
   const [intento, setIntento] = useState(false)
+  const cleanDni = f.dni.trim()
+  const cleanPhone = f.phone.replace(/\s/g, "")
+  const cleanExtraPhone = f.extraPhone.replace(/\s/g, "")
   const err = {
     fullName: !f.fullName.trim() ? "Escribe el nombre completo" : undefined,
-    dni: !(f.documentType === "DNI" ? /^\d{8}$/ : /^\d{9}$/).test(f.dni.trim())
-      ? f.documentType === "DNI"
-        ? "El DNI tiene 8 dígitos"
-        : "Este documento tiene 9 dígitos"
-      : undefined,
-    phone: !/^(\+51)?9\d{8}$/.test(f.phone.replace(/\s/g, ""))
-      ? "Escribe un celular de 9 dígitos que empiece con 9"
-      : undefined,
+    dni:
+      cleanDni &&
+      !(f.documentType === "DNI" ? /^\d{8}$/ : /^\d{9}$/).test(cleanDni)
+        ? f.documentType === "DNI"
+          ? "El DNI tiene 8 dígitos (o déjalo vacío si no lo recuerda)"
+          : "Este documento tiene 9 dígitos"
+        : undefined,
+    phone:
+      cleanPhone && !/^(\+51)?9\d{8}$/.test(cleanPhone)
+        ? "Escribe un celular de 9 dígitos que empiece con 9"
+        : undefined,
+    extraPhone:
+      cleanExtraPhone && !/^(\+51)?9\d{8}$/.test(cleanExtraPhone)
+        ? "Escribe un celular secundario de 9 dígitos que empiece con 9"
+        : undefined,
   }
   const guardar = useMutation({
     mutationFn: () =>
       api.actualizar(p.clientId, {
-        ...f,
         fullName: f.fullName.trim(),
-        dni: f.dni.trim(),
-        phone: f.phone.replace(/\s/g, ""),
+        documentType: f.documentType,
+        dni: cleanDni,
+        phone: cleanPhone,
+        extraContactName: f.extraContactName.trim() || null,
+        extraContactRelation: f.extraContactRelation.trim() || null,
+        extraPhone: cleanExtraPhone || null,
       }),
     onSuccess: async () => {
       await refrescar()
@@ -414,7 +450,7 @@ function EditarContacto({
       onClose={onClose}
       icon={UserRound}
       title="Corregir datos"
-      description="Si cambias el nombre o el documento, la constancia firmada deja de valer y hay que volver a firmarla."
+      description="El documento y el celular propio son opcionales. Si el paciente no tiene celular, registra un contacto secundario (familiar o enfermera) para SEPA."
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
@@ -442,7 +478,7 @@ function EditarContacto({
           )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-          <Field label="Documento">
+          <Field label="Documento (opcional)">
             {(id) => (
               <SelectField
                 id={id}
@@ -456,11 +492,12 @@ function EditarContacto({
               />
             )}
           </Field>
-          <Field label="Número" error={ver("dni")}>
+          <Field label="Número (opcional)" error={ver("dni")}>
             {(id) => (
               <TextInput
                 id={id}
                 inputMode="numeric"
+                placeholder="Dejar vacío si no lo recuerda"
                 value={f.dni}
                 onChange={(e) =>
                   setF({ ...f, dni: e.target.value.replace(/\D/g, "") })
@@ -471,15 +508,72 @@ function EditarContacto({
           </Field>
         </div>
         <Field
-          label={p.guardianName ? "Celular del acompañante" : "Celular"}
+          label={
+            p.guardianName
+              ? "Celular del acompañante (opcional)"
+              : "Celular del paciente (opcional)"
+          }
           error={ver("phone")}
         >
           {(id) => (
             <TextInput
               id={id}
               inputMode="tel"
+              placeholder="Ej. 987654321"
               value={f.phone}
               onChange={(e) => setF({ ...f, phone: e.target.value })}
+              className="tabular-nums"
+            />
+          )}
+        </Field>
+      </div>
+
+      <div className="mt-3 space-y-4 rounded-[18px] bg-white p-4 ring-1 ring-zinc-200/70">
+        <div>
+          <p className="text-[13px] font-medium text-zinc-700">
+            Contacto secundario (si no tiene celular propio)
+          </p>
+          <p className="text-xs text-zinc-500">
+            Indica el nombre, tipo de relación y celular para que el equipo de
+            SEPA sepa con quién comunicarse.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nombre del contacto">
+            {(id) => (
+              <TextInput
+                id={id}
+                placeholder="Ej. Lic. Ana Torres"
+                value={f.extraContactName}
+                onChange={(e) =>
+                  setF({ ...f, extraContactName: e.target.value })
+                }
+              />
+            )}
+          </Field>
+          <Field label="Tipo de contacto">
+            {(id) => (
+              <SelectField
+                id={id}
+                value={f.extraContactRelation || null}
+                placeholder="Elige relación"
+                onChange={(v) => setF({ ...f, extraContactRelation: v })}
+                options={RELACIONES_CONTACTO.map((r) => ({
+                  value: r,
+                  label: r,
+                }))}
+              />
+            )}
+          </Field>
+        </div>
+        <Field label="Celular del contacto secundario" error={ver("extraPhone")}>
+          {(id) => (
+            <TextInput
+              id={id}
+              inputMode="tel"
+              placeholder="Ej. 912345678"
+              value={f.extraPhone}
+              onChange={(e) => setF({ ...f, extraPhone: e.target.value })}
               className="tabular-nums"
             />
           )}

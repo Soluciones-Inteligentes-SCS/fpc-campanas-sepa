@@ -7,9 +7,12 @@ import {
   getEstablecimientos,
   getWebBootstrap,
   guardarEncuesta,
+  quitarAdjuntoGrupal,
   quitarEncuesta,
   regenerarCodigo,
+  subirAdjuntoGrupal,
   updateCampana,
+  verAdjuntoGrupal,
 } from '../controllers/campanas.controller';
 import {
   uploadConsent,
@@ -64,6 +67,9 @@ webRouter.post('/campanas', requireWebAuth(), scoped(createCampana));
 webRouter.put('/campanas/:id', requireWebAuth(), scoped(updateCampana));
 webRouter.put('/campanas/:id/encuestas/:tipo', requireWebAuth(['Administrador', 'Coordinador']), scoped(guardarEncuesta));
 webRouter.delete('/campanas/:id/encuestas/:tipo', requireWebAuth(['Administrador', 'Coordinador']), scoped(quitarEncuesta));
+webRouter.put('/campanas/:id/encuestas/grupal/adjunto', requireWebAuth(['Administrador', 'Coordinador']), scoped(subirAdjuntoGrupal));
+webRouter.get('/campanas/:id/encuestas/grupal/adjunto', requireWebAuth(), scoped(verAdjuntoGrupal));
+webRouter.delete('/campanas/:id/encuestas/grupal/adjunto', requireWebAuth(['Administrador', 'Coordinador']), scoped(quitarAdjuntoGrupal));
 webRouter.post('/campanas/:id/codigo', requireWebAuth(['Administrador', 'Coordinador']), scoped(regenerarCodigo));
 
 // 2. Padrón de Beneficiarios y Derivación al Programa SEPA

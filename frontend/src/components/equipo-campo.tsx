@@ -38,7 +38,7 @@ export function EquipoCampo({
   const porId = new Map(usuarios.map((u) => [u.id, u]))
   const promotores = usuarios.filter(
     (u) =>
-      u.rol === "Promotor" &&
+      (u.rol === "Promotor" || u.usaAppCampo) &&
       !["desactivado", "vencido"].includes(estadoUsuario(u)),
   )
   const disponibles = promotores.filter(
@@ -179,7 +179,7 @@ export function EquipoCampo({
               options={disponibles.map((u) => ({
                 value: u.id,
                 label: u.nombre,
-                sublabel: u.email,
+                sublabel: u.rol === "Promotor" ? u.email : `${u.rol} (doble rol) · ${u.email}`,
               }))}
             />
           </div>

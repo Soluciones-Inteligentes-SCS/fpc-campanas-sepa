@@ -108,6 +108,7 @@ function entradasDe(
       { to: "/indicadores", label: "Indicadores", icon: BarChart3 },
     ],
     menu: [
+      { to: "/admin/usuarios", label: "Usuarios y voluntarios", icon: Users },
       mapa,
       {
         to: "/configuracion",
