@@ -54,8 +54,9 @@ import kotlin.time.Clock
 
 /**
  * Registro de un participante, paso a paso (04 - Flujos, FL-01). Guarda el avance como
- * borrador en cada paso. Documento y nombre son el único mínimo: lo demás que falte queda
- * marcado y se completa después desde la ficha.
+ * borrador en cada paso. El nombre es el único mínimo (documento y celular son opcionales):
+ * desde «Datos de la persona» se puede guardar al participante y completar después, desde su
+ * ficha y en cualquier orden, la firma, las pruebas, la encuesta y lo demás.
  */
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 class RegistrationViewModel(
@@ -169,7 +170,7 @@ class RegistrationViewModel(
 
         val start = when {
             draft != null && draft.fullName.isNotBlank() -> RegStep.REVIEW
-            draft != null && draft.dni.isNotBlank() -> RegStep.PERSON
+            draft != null -> RegStep.PERSON
             args.document != null -> RegStep.PERSON
             else -> RegStep.DOCUMENT
         }
@@ -237,6 +238,7 @@ class RegistrationViewModel(
             RegistrationAction.OnPlayAudio -> form.choices.value.audio?.let(audio::play)
             RegistrationAction.OnDeleteAudio -> form.update { it.copy(audio = null) }
             RegistrationAction.OnSave -> save()
+            RegistrationAction.OnSaveNow -> saveNow()
             RegistrationAction.OnRegisterAnother -> viewModelScope.launch {
                 _events.send(RegistrationEvent.RegisterAnother(args.activityId))
             }
@@ -274,7 +276,8 @@ class RegistrationViewModel(
         }
     }
 
-    private fun continuePerson() {
+    /** Valida los datos de la persona. Falso si algo está mal escrito o falta el nombre. */
+    private fun validatePerson(): Boolean {
         val minor = form.isMinor(_state.value.context.form)
         val errors = _state.value.copy(
             nameError = form.fullName.isBlank(),
@@ -284,7 +287,28 @@ class RegistrationViewModel(
             companionError = minor && form.fields.guardianName.text.isBlank(),
         )
         _state.value = errors
-        if (errors.nameError || errors.ageError || errors.phoneError || errors.extraPhoneError || errors.companionError) return
+        return !(errors.nameError || errors.ageError || errors.phoneError || errors.extraPhoneError || errors.companionError)
+    }
+
+    /**
+     * «Completar luego»: guarda al participante con lo que tiene. Solo exige nombre y que lo
+     * escrito sea válido; la firma, las pruebas y la encuesta quedan pendientes en su ficha.
+     */
+    private fun saveNow() {
+        val s = _state.value
+        if (s.step == RegStep.DOCUMENT) return
+        if (s.step == RegStep.PERSON) {
+            if (!validatePerson()) return
+        } else if (form.fullName.isBlank()) {
+            _state.update { it.copy(nameError = true) }
+            goTo(RegStep.PERSON)
+            return
+        }
+        save()
+    }
+
+    private fun continuePerson() {
+        if (!validatePerson()) return
         val phone = form.phone
         if (isValidPhone(phone) && phone != confirmedPhone) {
             _state.update { it.copy(sheet = RegSheet.PHONE_READBACK, phoneReadback = groupPhone(phone)) }
@@ -322,7 +346,7 @@ class RegistrationViewModel(
     private fun exit() {
         viewModelScope.launch {
             val record = current()
-            if (record == null || record.dni.isBlank()) {
+            if (record == null || (record.dni.isBlank() && record.fullName.isBlank())) {
                 base?.let { recordRepository.discardDraft(it.id) }
             } else {
                 recordRepository.saveDraft(record)
@@ -355,7 +379,7 @@ class RegistrationViewModel(
 
     private fun persistDraft() {
         val record = current() ?: return
-        if (record.dni.isBlank()) return
+        if (record.dni.isBlank() && record.fullName.isBlank()) return
         viewModelScope.launch { recordRepository.saveDraft(record) }
     }
 
@@ -499,6 +523,7 @@ class RegistrationViewModel(
 
     private fun jumpTo(item: MissingItem) {
         val step = when (item) {
+            MissingItem.DOCUMENT -> RegStep.DOCUMENT
             MissingItem.NAME, MissingItem.SEX, MissingItem.AGE, MissingItem.PHONE, MissingItem.INSURANCE,
             MissingItem.COMPANION,
             -> RegStep.PERSON
@@ -520,7 +545,7 @@ class RegistrationViewModel(
     }
 
     private fun save() {
-        val record = current() ?: return
+        val record = current()?.let(::dropEmptyCompanion) ?: return
         if (_state.value.saving) return
         if (record.fullName.isBlank()) {
             _state.update { it.copy(nameError = true) }
@@ -564,6 +589,10 @@ class RegistrationViewModel(
         super.onCleared()
     }
 }
+
+/** Un adulto sin acompañante abierto no guarda el parentesco suelto. */
+private fun dropEmptyCompanion(record: BeneficiaryRecord): BeneficiaryRecord =
+    if (record.guardianName.isNullOrBlank() && !record.isMinor) record.copy(guardianName = null, guardianRelationship = null) else record
 
 /** «Día 2 · Huancané» */
 internal fun activityLabel(activity: Activity): String = "Día ${activity.day} · ${activity.place}"

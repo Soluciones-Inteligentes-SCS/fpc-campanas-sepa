@@ -30,6 +30,8 @@ data class CampaignEntity(
     val accessFrom: String? = null,
     val accessUntil: String? = null,
     val groupTestMax: Int? = null,
+    // v5: código para compartir (solo coordinador y administrador lo reciben).
+    val accessCode: String? = null,
 )
 
 /** Día y lugar de una campaña (v3), guardado como JSON dentro de la campaña. */

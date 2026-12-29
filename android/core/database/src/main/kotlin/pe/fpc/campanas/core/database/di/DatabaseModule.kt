@@ -9,7 +9,7 @@ val databaseModule = module {
     single {
         Room.databaseBuilder(androidContext(), CampanasDatabase::class.java, "campanas.db")
             .openHelperFactory(EncryptedDatabase())
-            .addMigrations(CampanasDatabase.MIGRATION_2_3, CampanasDatabase.MIGRATION_3_4)
+            .addMigrations(CampanasDatabase.MIGRATION_2_3, CampanasDatabase.MIGRATION_3_4, CampanasDatabase.MIGRATION_4_5)
             .build()
     }
     single { get<CampanasDatabase>().catalogDao() }

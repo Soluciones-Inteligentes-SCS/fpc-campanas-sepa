@@ -103,7 +103,7 @@ class FollowUpViewModel(
                 FollowUpUi(
                     recordId = r.id,
                     name = r.fullName,
-                    meta = "${r.documentType.name} ${r.dni}",
+                    meta = r.documentLabel ?: "Sin documento",
                     rows = r.findings.map { f ->
                         FindingRowUi(names[f.examId] ?: f.examId, f.result, f.stage, f.stageAt, f.closureReason)
                     }.toImmutableList(),

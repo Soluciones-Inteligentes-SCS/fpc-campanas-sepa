@@ -36,7 +36,7 @@ import pe.fpc.campanas.core.model.Sex
 import pe.fpc.campanas.core.model.SignerRole
 import pe.fpc.campanas.core.model.Survey
 import pe.fpc.campanas.core.model.fill
-import pe.fpc.campanas.core.model.isValid
+import pe.fpc.campanas.core.model.isValidOrBlank
 import pe.fpc.campanas.core.model.isValidPhone
 
 /** Campos de texto de la ficha. Viven en el ViewModel para no perder el cursor. */
@@ -69,6 +69,8 @@ data class FormChoices(
     val sex: Sex? = null,
     val insurance: Insurance? = null,
     val relationship: String? = null,
+    /** Relación del contacto secundario con la persona. */
+    val contactRelation: String? = null,
     val exams: ImmutableSet<String> = persistentSetOf(),
     /** Solo las pruebas con resultado; las demás quedan pendientes. */
     val results: ImmutableMap<String, ScreeningResult> = persistentMapOf(),
@@ -79,6 +81,8 @@ data class FormChoices(
     val consent: Consent = Consent(),
     val audio: AudioNote? = null,
     val showExtraContact: Boolean = false,
+    /** Un adulto también puede venir con acompañante (en menores siempre se muestra). */
+    val showCompanion: Boolean = false,
     val showBody: Boolean = false,
 )
 
@@ -87,6 +91,8 @@ sealed interface FormAction {
     data class SetSex(val sex: Sex) : FormAction
     data class SetInsurance(val insurance: Insurance) : FormAction
     data class SetRelationship(val relationship: String) : FormAction
+    data class SetContactRelation(val relation: String) : FormAction
+    data object ToggleCompanion : FormAction
     data object ToggleExtraContact : FormAction
     data object ToggleBody : FormAction
     data class ToggleExam(val examId: String) : FormAction
@@ -212,8 +218,16 @@ fun consentText(
     return ConsentTextUi(template.id, template.version, legal, plain)
 }
 
-/** Parentescos más comunes. Se guarda el texto. */
+/** Parentescos más comunes del acompañante de un menor. Se guarda el texto. */
 val Relationships = persistentListOf("Madre", "Padre", "Abuela o abuelo", "Tía o tío", "Hermana o hermano", "Otro")
+
+/** Parentescos más comunes del acompañante de un adulto. */
+val AdultRelationships = persistentListOf(
+    "Pareja", "Hija o hijo", "Madre o padre", "Hermana o hermano", "Otro familiar", "Amiga o amigo", "Otro",
+)
+
+/** Relación del contacto secundario (las mismas opciones que la web). */
+val ContactRelations = persistentListOf("Familiar", "Enfermera", "Personal de salud", "Cuidador / Vecino", "Otro")
 
 /**
  * Estado editable de una ficha, compartido por el registro y la corrección por sección.
@@ -249,6 +263,7 @@ class RecordForm {
             sex = record.sex,
             insurance = record.insurance,
             relationship = record.guardianRelationship,
+            contactRelation = record.extraContactRelation,
             exams = record.examsTaken.toImmutableSet(),
             results = record.examResults.toImmutableMap(),
             testTaken = record.testTaken,
@@ -256,7 +271,8 @@ class RecordForm {
             surveyQuestionIds = record.surveyQuestionIds.toImmutableList(),
             consent = record.consent,
             audio = record.audio,
-            showExtraContact = record.extraContactName != null || record.extraPhone != null,
+            showExtraContact = record.extraContactName != null || record.extraPhone != null || record.extraContactRelation != null,
+            showCompanion = record.guardianName != null || record.guardianRelationship != null,
             showBody = record.weightKg != null || record.heightCm != null,
         )
     }
@@ -286,6 +302,15 @@ class RecordForm {
             is FormAction.SetSex -> _choices.update { it.copy(sex = action.sex) }
             is FormAction.SetInsurance -> _choices.update { it.copy(insurance = action.insurance) }
             is FormAction.SetRelationship -> _choices.update { it.copy(relationship = action.relationship) }
+            is FormAction.SetContactRelation -> _choices.update {
+                it.copy(contactRelation = action.relation.takeUnless { r -> r == it.contactRelation })
+            }
+            FormAction.ToggleCompanion -> {
+                val hide = _choices.value.showCompanion
+                // Quitar el acompañante borra lo escrito: no se guarda a medias.
+                if (hide) fields.guardianName.setTextAndPlaceCursorAtEnd("")
+                _choices.update { it.copy(showCompanion = !hide, relationship = if (hide) null else it.relationship) }
+            }
             FormAction.ToggleExtraContact -> _choices.update { it.copy(showExtraContact = !it.showExtraContact) }
             FormAction.ToggleBody -> _choices.update { it.copy(showBody = !it.showBody) }
             is FormAction.ToggleExam -> _choices.update {
@@ -320,7 +345,8 @@ class RecordForm {
     val phone: String get() = fields.phone.text.toString()
     val age: Int? get() = fields.age.text.toString().toIntOrNull()
 
-    fun documentValid(): Boolean = _choices.value.documentType.isValid(document)
+    /** Vacío vale (el documento es opcional); escrito, debe tener todos sus dígitos. */
+    fun documentValid(): Boolean = _choices.value.documentType.isValidOrBlank(document)
 
     /** Mal escrito (no vacío): un vacío no bloquea, queda «Falta». */
     fun phoneInvalid(): Boolean = phone.isNotEmpty() && !isValidPhone(phone)
@@ -363,12 +389,14 @@ class RecordForm {
             RecordSection.CONTACT -> base.copy(
                 phone = phone,
                 extraContactName = f.extraContactName.text.toString().trim().ifBlank { null },
+                extraContactRelation = c.contactRelation,
                 extraPhone = f.extraPhone.text.toString().ifBlank { null },
             )
-            RecordSection.COMPANION -> base.copy(
-                guardianName = f.guardianName.text.toString().trim().ifBlank { null },
-                guardianRelationship = c.relationship,
-            )
+            RecordSection.COMPANION -> {
+                val name = f.guardianName.text.toString().trim().ifBlank { null }
+                // Sin nombre, un adulto queda sin acompañante (no guarda el parentesco suelto).
+                base.copy(guardianName = name, guardianRelationship = c.relationship.takeIf { name != null || base.isMinor })
+            }
             RecordSection.CONSENT -> base.copy(consent = c.consent)
             RecordSection.EXAMS -> base.copy(
                 examsTaken = c.exams.toList(),

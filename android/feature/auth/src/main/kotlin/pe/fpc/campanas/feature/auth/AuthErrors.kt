@@ -12,6 +12,7 @@ internal fun AuthError.toUiText(): UiText = when (this) {
     AuthError.InvalidCredentials -> UiText.Resource(R.string.auth_error_credentials)
     AuthError.AccountDisabled -> UiText.Resource(R.string.auth_error_disabled)
     AuthError.AccountOutOfPeriod -> UiText.Resource(R.string.auth_error_out_of_period)
+    AuthError.MobileAccessDisabled -> UiText.Resource(R.string.auth_error_mobile_disabled)
     AuthError.AccessCodeRequired -> UiText.Resource(R.string.auth_error_code_required)
     AuthError.AccessCodeInvalid -> UiText.Resource(R.string.auth_error_code_invalid)
     is AuthError.NotAssigned -> UiText.Resource(R.string.auth_error_not_assigned, campaignName ?: "—")

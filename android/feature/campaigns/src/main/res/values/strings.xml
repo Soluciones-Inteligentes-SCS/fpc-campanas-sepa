@@ -48,6 +48,7 @@
     <string name="camp_empty_body">Tu coordinador las publica desde el portal.</string>
     <string name="camp_current">En curso</string>
     <string name="camp_upcoming">Próximas</string>
+    <string name="camp_access_code">Código de la campaña: %1$s. Compártalo con los promotores del equipo para que ingresen a la app.</string>
     <string name="camp_today">Hoy: %1$s</string>
     <string name="camp_progress">%1$d participantes · %2$d tuyos</string>
     <string name="camp_back">Volver</string>

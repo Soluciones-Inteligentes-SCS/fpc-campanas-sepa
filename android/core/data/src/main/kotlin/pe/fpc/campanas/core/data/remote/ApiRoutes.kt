@@ -50,6 +50,9 @@ object ApiErrorCodes {
     /** 403: su ventana de acceso no está abierta (`validFrom`, `validUntil`). */
     const val OUTSIDE_WINDOW = "OUTSIDE_WINDOW"
 
+    /** 403: la cuenta no tiene habilitada la app de campo (servidores anteriores). */
+    const val MOBILE_ACCESS_DISABLED = "MOBILE_ACCESS_DISABLED"
+
     /** 429: demasiados intentos (`retryAfterSec`). */
     const val TOO_MANY_ATTEMPTS = "TOO_MANY_ATTEMPTS"
 

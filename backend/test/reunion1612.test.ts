@@ -79,14 +79,41 @@ test('acuerdos 16/12: RBAC coordinador, doble rol, contacto secundario, DNI opci
   });
   assert.equal(forbidInvite.status, 403);
 
-  // 2. Doble rol: Coordinador sin usaAppCampo no entra a la app; con usaAppCampo sí entra como COORDINADOR
-  const deniedMobile = await fetch(`${base}/api/mobile/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: coord.email, password: 'sepa2026' }),
+  // 2. Todos los roles entran a la app. Coordinador y administrador, sin código ni ventana.
+  const mobileLogin = (email: string, accessCode?: string) =>
+    fetch(`${base}/api/mobile/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'sepa2026', accessCode }),
+    });
+  const coordFree = await mobileLogin(coord.email);
+  assert.equal(coordFree.status, 200);
+  const coordSession = await coordFree.json();
+  assert.equal(coordSession.user.role, 'COORDINADOR');
+  assert.equal(coordSession.access.permanent, true);
+
+  const adminFree = await mobileLogin(admin.email);
+  assert.equal(adminFree.status, 200);
+  const adminSession = await adminFree.json();
+  assert.equal(adminSession.user.role, 'ADMINISTRADOR');
+  assert.deepEqual(adminSession.access, { permanent: true, validUntil: null });
+
+  // La web puede limitar a un coordinador: doble rol con acceso por campaña → pide código.
+  const limitDual = await fetch(`${base}/api/web/catalogos/usuarios/${coord.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminJwt}` },
+    body: JSON.stringify({
+      nombre: coord.nombre,
+      email: coord.email,
+      rol: 'Coordinador',
+      usaAppCampo: true,
+      accesoPermanente: false,
+    }),
   });
-  assert.equal(deniedMobile.status, 403);
-  assert.equal((await deniedMobile.json()).error, 'MOBILE_ACCESS_DISABLED');
+  assert.equal(limitDual.status, 200);
+  const limited = await mobileLogin(coord.email);
+  assert.equal(limited.status, 400);
+  assert.equal((await limited.json()).error, 'ACCESS_CODE_REQUIRED');
 
   const enableDual = await fetch(`${base}/api/web/catalogos/usuarios/${coord.id}`, {
     method: 'PUT',
@@ -100,11 +127,7 @@ test('acuerdos 16/12: RBAC coordinador, doble rol, contacto secundario, DNI opci
     }),
   });
   assert.equal(enableDual.status, 200);
-  const okMobile = await fetch(`${base}/api/mobile/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: coord.email, password: 'sepa2026' }),
-  });
+  const okMobile = await mobileLogin(coord.email);
   assert.equal(okMobile.status, 200);
   const mobileSession = await okMobile.json();
   assert.equal(mobileSession.user.role, 'COORDINADOR');

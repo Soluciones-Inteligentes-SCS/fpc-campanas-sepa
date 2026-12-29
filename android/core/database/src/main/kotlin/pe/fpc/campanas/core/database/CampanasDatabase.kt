@@ -25,7 +25,7 @@ import pe.fpc.campanas.core.database.entity.WorkdayEntity
         RecordEntity::class,
         ConsentTemplateEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
@@ -77,6 +77,16 @@ abstract class CampanasDatabase : RoomDatabase() {
                     "ALTER TABLE records ADD COLUMN surveyQuestionIds TEXT NOT NULL DEFAULT '[]'",
                     "ALTER TABLE records ADD COLUMN groupTestPre INTEGER",
                     "ALTER TABLE records ADD COLUMN groupTestPost INTEGER",
+                ).forEach(db::execSQL)
+            }
+        }
+
+        /** v4 → v5: relación del contacto secundario y código de campaña (coordinador). */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf(
+                    "ALTER TABLE records ADD COLUMN extraContactRelation TEXT",
+                    "ALTER TABLE campaigns ADD COLUMN accessCode TEXT",
                 ).forEach(db::execSQL)
             }
         }

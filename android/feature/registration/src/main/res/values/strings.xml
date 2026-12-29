@@ -33,7 +33,7 @@
     <string name="reg_doc_number">Número de documento</string>
     <string name="reg_doc_length">%1$d dígitos</string>
     <string name="reg_doc_error">El documento tiene %1$d dígitos.</string>
-    <string name="reg_doc_required">Sin documento no se puede registrar. Pídele su DNI, carné de extranjería o permiso temporal.</string>
+    <string name="reg_doc_required">El documento es opcional. Si la persona no lo tiene a mano, continúa sin él y agrégalo después desde su ficha.</string>
     <string name="reg_match_same">%1$s ya está registrada en esta actividad. Abre su ficha para completar o corregir.</string>
     <string name="reg_match_open">Abrir su ficha</string>
     <string name="reg_match_other">Registrada antes en %1$s</string>
@@ -64,6 +64,13 @@
     <string name="reg_extra_name">Nombre del otro contacto</string>
     <string name="reg_extra_phone">Celular del otro contacto</string>
     <string name="reg_companion_name">Nombre del acompañante</string>
+    <string name="reg_companion_adult_hint">Si vino con alguien, regístralo. La persona firma por sí misma.</string>
+    <string name="reg_add_companion">Agregar acompañante</string>
+    <string name="reg_remove_companion">Quitar acompañante</string>
+    <string name="reg_extra_relation">Relación con la persona</string>
+    <string name="reg_save_now">Completar luego</string>
+    <string name="reg_missing_document">Documento</string>
+    <string name="reg_no_document">Sin documento</string>
     <string name="reg_companion_relationship">Parentesco</string>
     <string name="reg_companion_error">Un menor necesita acompañante: firma y responde por él o ella.</string>
     <string name="reg_readback_title">Léelo en voz alta</string>
@@ -138,7 +145,7 @@
 
     <!-- Resultado (M-56, M-57) -->
     <string name="reg_saved_title">%1$s quedó registrada</string>
-    <string name="reg_saved_body">Guardado en el teléfono. Se envía solo cuando hay señal.</string>
+    <string name="reg_saved_body">Guardado en el teléfono. Se envía solo cuando hay señal. Lo que falte (firma, pruebas, encuesta…) lo completas desde su ficha, en el orden que quieras.</string>
     <string name="reg_saved_finding">Tiene un hallazgo: la sede revisará su caso.</string>
     <string name="reg_closed_title">Registramos que %1$s no aceptó participar</string>
     <string name="reg_closed_body">Gracias por preguntarle.</string>

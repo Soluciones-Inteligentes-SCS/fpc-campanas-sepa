@@ -40,6 +40,7 @@ import pe.fpc.campanas.core.designsystem.component.CampanasCard
 import pe.fpc.campanas.core.designsystem.component.EmptyState
 import pe.fpc.campanas.core.designsystem.component.HorizontalLine
 import pe.fpc.campanas.core.designsystem.component.InlineAlert
+import pe.fpc.campanas.core.designsystem.component.LinkButton
 import pe.fpc.campanas.core.designsystem.component.LinearMeter
 import pe.fpc.campanas.core.designsystem.component.MissingBanner
 import pe.fpc.campanas.core.designsystem.component.PrimaryButton
@@ -212,6 +213,14 @@ private fun StepScreen(state: RegistrationState, form: RecordForm, onAction: (Re
             modifier = Modifier.weight(1f),
         )
     }
+    // Orden libre: con la persona creada, se guarda y lo demás se completa desde su ficha.
+    val saveNow: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        QuietButton(
+            text = stringResource(R.string.reg_save_now),
+            onClick = { onAction(RegistrationAction.OnSaveNow) },
+            modifier = Modifier.weight(1f),
+        )
+    }
 
     StepScaffold(
         header = {
@@ -234,6 +243,7 @@ private fun StepScreen(state: RegistrationState, form: RecordForm, onAction: (Re
                         onClick = { onAction(RegistrationAction.OnRefuse) },
                         modifier = Modifier.weight(1f),
                     )
+                    if (!state.returnToReview) saveNow()
                 }
                 RegStep.SURVEY -> {
                     val question = state.context.questions.getOrNull(state.questionIndex)
@@ -249,6 +259,7 @@ private fun StepScreen(state: RegistrationState, form: RecordForm, onAction: (Re
                             onClick = { onAction(RegistrationAction.OnSkipQuestion) },
                             modifier = Modifier.weight(1f),
                         )
+                        if (!state.returnToReview) saveNow()
                     }
                 }
                 RegStep.REVIEW -> FieldActions(
@@ -264,7 +275,10 @@ private fun StepScreen(state: RegistrationState, form: RecordForm, onAction: (Re
                 else -> FieldActions(
                     primary = stringResource(if (state.returnToReview) R.string.reg_back_to_review else R.string.reg_continue),
                     onPrimary = { onAction(RegistrationAction.OnContinue) },
-                ) { back() }
+                ) {
+                    back()
+                    if (!state.returnToReview) saveNow()
+                }
             }
         },
     ) {
@@ -322,9 +336,20 @@ private fun StepScreen(state: RegistrationState, form: RecordForm, onAction: (Re
                     ageError = state.ageError,
                     onAction = formAction,
                 )
-                if (state.minor) {
-                    SectionTitle(stringResource(R.string.reg_section_companion))
-                    CompanionSection(form = form, choices = state.choices, nameError = state.companionError, onAction = formAction)
+                SectionTitle(stringResource(R.string.reg_section_companion))
+                when {
+                    state.minor -> CompanionSection(form = form, choices = state.choices, nameError = state.companionError, onAction = formAction)
+                    state.choices.showCompanion -> {
+                        CompanionSection(
+                            form = form,
+                            choices = state.choices,
+                            nameError = false,
+                            onAction = formAction,
+                            minor = false,
+                        )
+                        LinkButton(text = stringResource(R.string.reg_remove_companion), onClick = { formAction(FormAction.ToggleCompanion) })
+                    }
+                    else -> LinkButton(text = stringResource(R.string.reg_add_companion), onClick = { formAction(FormAction.ToggleCompanion) })
                 }
                 SectionTitle(stringResource(R.string.reg_section_contact))
                 ContactSection(
@@ -392,6 +417,7 @@ private fun SectionTitle(text: String) {
 @Composable
 internal fun missingLabel(item: MissingItem): String = stringResource(
     when (item) {
+        MissingItem.DOCUMENT -> R.string.reg_missing_document
         MissingItem.NAME -> R.string.reg_missing_name
         MissingItem.SEX -> R.string.reg_missing_sex
         MissingItem.AGE -> R.string.reg_missing_age
@@ -422,7 +448,7 @@ private fun ReviewContent(state: RegistrationState, form: RecordForm, onAction: 
     CampanasCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = spacing.card, vertical = spacing.xxs)) {
         ReviewRow(
             label = documentTypeLabel(choices.documentType),
-            value = form.document,
+            value = form.document.ifBlank { stringResource(R.string.reg_no_document) },
             onClick = { onAction(RegistrationAction.OnEditStep(RegStep.DOCUMENT)) },
         )
         HorizontalLine()
@@ -438,7 +464,7 @@ private fun ReviewContent(state: RegistrationState, form: RecordForm, onAction: 
             value = form.phone.takeIf { it.isNotEmpty() }?.let(::groupPhone) ?: none,
             onClick = { onAction(RegistrationAction.OnEditStep(RegStep.PERSON)) },
         )
-        if (state.minor) {
+        if (state.minor || form.fields.guardianName.text.isNotBlank()) {
             HorizontalLine()
             ReviewRow(
                 label = stringResource(R.string.reg_section_companion),

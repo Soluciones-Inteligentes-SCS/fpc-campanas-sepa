@@ -118,6 +118,7 @@ internal fun DocumentSection(
         CampanasTextField(
             state = form.fields.document,
             label = stringResource(R.string.reg_doc_number),
+            optional = true,
             helper = stringResource(R.string.reg_doc_length, type.length),
             error = if (error) stringResource(R.string.reg_doc_error, type.length) else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
@@ -238,6 +239,15 @@ internal fun ContactSection(
                 optional = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
             )
+            Column {
+                FieldLabel(stringResource(R.string.reg_extra_relation), modifier = Modifier.padding(bottom = 6.dp))
+                SingleChoiceChips(
+                    options = ContactRelations,
+                    selected = choices.contactRelation,
+                    onSelect = { onAction(FormAction.SetContactRelation(it)) },
+                    optionLabel = { it },
+                )
+            }
             CampanasTextField(
                 state = form.fields.extraPhone,
                 label = stringResource(R.string.reg_extra_phone),
@@ -258,7 +268,10 @@ internal fun ContactSection(
     }
 }
 
-/** Acompañante de un menor (obligatorio): firma y responde por él o ella. */
+/**
+ * Acompañante de la persona. En un menor es obligatorio: firma y responde por él o ella. Un
+ * adulto también puede venir acompañado (opcional): queda registrado, pero firma él mismo.
+ */
 @Composable
 internal fun CompanionSection(
     form: RecordForm,
@@ -266,18 +279,21 @@ internal fun CompanionSection(
     nameError: Boolean,
     onAction: (FormAction) -> Unit,
     modifier: Modifier = Modifier,
+    minor: Boolean = true,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CampanasTheme.spacing.field)) {
+        if (!minor) Hint(stringResource(R.string.reg_companion_adult_hint))
         CampanasTextField(
             state = form.fields.guardianName,
             label = stringResource(R.string.reg_companion_name),
+            optional = !minor,
             error = if (nameError) stringResource(R.string.reg_companion_error) else null,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
         )
         Column {
             FieldLabel(stringResource(R.string.reg_companion_relationship), modifier = Modifier.padding(bottom = 6.dp))
             SingleChoiceChips(
-                options = Relationships,
+                options = if (minor) Relationships else AdultRelationships,
                 selected = choices.relationship,
                 onSelect = { onAction(FormAction.SetRelationship(it)) },
                 optionLabel = { it },

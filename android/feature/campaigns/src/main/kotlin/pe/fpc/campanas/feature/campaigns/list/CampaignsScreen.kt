@@ -44,6 +44,7 @@ import pe.fpc.campanas.core.designsystem.component.ScreenHeader
 import pe.fpc.campanas.core.designsystem.icon.CampanasIcons
 import pe.fpc.campanas.core.designsystem.theme.CampanasTheme
 import pe.fpc.campanas.core.designsystem.theme.CancerTypeColors
+import pe.fpc.campanas.core.designsystem.component.InlineAlert
 import pe.fpc.campanas.core.designsystem.theme.Tone
 import pe.fpc.campanas.core.ui.ObserveAsEvents
 import pe.fpc.campanas.core.ui.formatAgo
@@ -183,6 +184,13 @@ fun CampaignDetailScreen(state: CampaignDetailState, onBack: () -> Unit, onRegis
                         style = CampanasTheme.typography.bodySmall,
                         color = c.textSecondary,
                     )
+                    state.accessCode?.let { code ->
+                        InlineAlert(
+                            text = stringResource(R.string.camp_access_code, code),
+                            tone = Tone.Blue,
+                            modifier = Modifier.padding(top = spacing.md),
+                        )
+                    }
                 }
             }
             item(key = "activities") { Text(stringResource(R.string.camp_activities), style = CampanasTheme.typography.label, color = c.textSecondary) }

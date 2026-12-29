@@ -85,6 +85,8 @@ data class RecordEntity(
     val surveyQuestionIds: List<String> = emptyList(),
     val groupTestPre: Int? = null,
     val groupTestPost: Int? = null,
+    // v5: relación del contacto secundario.
+    val extraContactRelation: String? = null,
 )
 
 @Serializable
