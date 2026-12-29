@@ -44,6 +44,8 @@ data class Campaign(
     val accessUntil: Instant? = null,
     /** Puntaje máximo del test grupal impreso (pre y post); `null` = la campaña no tiene. */
     val groupTestMax: Int? = null,
+    /** Código de acceso para compartir con el equipo. Solo lo ve coordinador o administrador. */
+    val accessCode: String? = null,
 ) {
     /** Se puede registrar en esta campaña en [now]. */
     fun isOpenAt(now: Instant): Boolean =

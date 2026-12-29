@@ -88,12 +88,15 @@ class ParticipantViewModel(
         val ctx = campaigns.findActivity(record.activityId)
         val questionIds = questionIds(campaigns, surveys, record)
         val sameDocument = records.filter {
-            it.id != record.id && it.status == RecordStatus.SAVED && it.documentType == record.documentType && it.dni == record.dni
+            // Sin documento no se puede saber si es la misma persona en otra actividad.
+            record.hasDocument && it.id != record.id && it.status == RecordStatus.SAVED &&
+                it.documentType == record.documentType && it.dni == record.dni
         }
         val here = context.selected?.activity
         val sections = RecordSection.entries.filter { s ->
             when (s) {
-                RecordSection.COMPANION -> record.isMinor || record.guardianName != null
+                // Cualquier participante puede tener acompañante (obligatorio en menores).
+                RecordSection.COMPANION -> true
                 RecordSection.CONSENT -> ctx?.activity?.requiresConsent ?: true
                 RecordSection.EXAMS -> ctx?.activity?.hasScreening == true || record.examsTaken.isNotEmpty()
                 RecordSection.SURVEY -> questionIds.isNotEmpty() || record.surveyAnswers.isNotEmpty()
@@ -121,7 +124,7 @@ class ParticipantViewModel(
                 )
             }.toImmutableList(),
             registerHere = here?.id?.takeIf { id ->
-                id != record.activityId && sameDocument.none { it.activityId == id }
+                record.hasDocument && id != record.activityId && sameDocument.none { it.activityId == id }
             },
             conflict = record.conflict,
         )
@@ -155,6 +158,7 @@ class ParticipantViewModel(
 }
 
 internal fun sectionOf(item: MissingItem): RecordSection = when (item) {
+    MissingItem.DOCUMENT -> RecordSection.DOCUMENT
     MissingItem.NAME, MissingItem.SEX, MissingItem.AGE, MissingItem.INSURANCE -> RecordSection.IDENTITY
     MissingItem.PHONE -> RecordSection.CONTACT
     MissingItem.COMPANION -> RecordSection.COMPANION

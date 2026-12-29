@@ -66,4 +66,20 @@ class RecordTest {
         val refused = incomplete.copy(consent = Consent(status = ConsentStatus.REFUSED))
         assertTrue(refused.missing(activity, listOf("q")).isEmpty())
     }
+
+    @Test
+    fun documentIsOptionalButFlaggedAndAdultsMayHaveCompanion() {
+        val noDocument = record.copy(dni = "")
+        assertFalse(noDocument.hasDocument)
+        assertNull(noDocument.documentLabel)
+        assertEquals(listOf(MissingItem.DOCUMENT), noDocument.missing(null, emptyList()))
+        assertEquals("DNI 12345678", record.documentLabel)
+        assertTrue(DocumentType.DNI.isValidOrBlank(""))
+        assertFalse(DocumentType.DNI.isValidOrBlank("1234"))
+        // Un adulto puede venir acompañado: no lo vuelve obligatorio ni cambia quién firma.
+        val accompanied = record.copy(guardianName = "Luz", guardianRelationship = "Hija o hijo")
+        assertTrue(accompanied.hasCompanion)
+        assertEquals(SignerRole.SELF, accompanied.signerRole())
+        assertTrue(accompanied.missing(null, emptyList()).isEmpty())
+    }
 }

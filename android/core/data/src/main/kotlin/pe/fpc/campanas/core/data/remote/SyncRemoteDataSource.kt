@@ -33,6 +33,8 @@ data class CampaignDto(
     val individualSurvey: IndividualSurveyDto? = null,
     /** Test grupal impreso: la app solo pide el puntaje pre y post. */
     val groupTest: GroupTestDto? = null,
+    /** Código de acceso de la campaña: solo llega a coordinador y administrador. */
+    val accessCode: String? = null,
 )
 
 @Serializable

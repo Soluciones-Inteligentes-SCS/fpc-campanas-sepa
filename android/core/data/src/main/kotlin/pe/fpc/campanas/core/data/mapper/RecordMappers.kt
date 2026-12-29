@@ -50,7 +50,7 @@ internal fun RecordEntity.toModel() = BeneficiaryRecord(
     documentType = documentType.toEnum<DocumentType>() ?: DocumentType.DNI,
     dni = dni, fullName = fullName, sex = sex.toEnum<Sex>(), age = age, weightKg = weightKg, heightCm = heightCm,
     guardianName = guardianName, guardianRelationship = guardianRelationship, phone = phone,
-    extraContactName = extraContactName, extraPhone = extraPhone,
+    extraContactName = extraContactName, extraPhone = extraPhone, extraContactRelation = extraContactRelation,
     insurance = insurance.toEnum<Insurance>(), testTaken = testTaken, priorSymptoms = priorSymptoms,
     observationText = observationText,
     audio = audioPath?.let { AudioNote(it, audioDurationMs ?: 0, audioUploaded) },
@@ -133,6 +133,7 @@ internal fun BeneficiaryRecord.toEntity(previous: RecordEntity?) = RecordEntity(
     surveyQuestionIds = surveyQuestionIds,
     groupTestPre = groupTest?.pre,
     groupTestPost = groupTest?.post,
+    extraContactRelation = extraContactRelation,
 )
 
 // ---------------------------------------------------------------- envío
@@ -154,6 +155,7 @@ internal fun RecordEntity.toDto() = RecordDto(
     examResults = examsTaken.associateWith { examResults[it] } + examResults,
     surveyQuestionIds = surveyQuestionIds,
     groupTest = groupTestOrNull(),
+    extraContactRelation = extraContactRelation,
 )
 
 private fun RecordEntity.groupTestOrNull() =
@@ -180,6 +182,7 @@ internal fun RecordEntity.sectionValues(section: RecordSection): JsonObject = bu
         RecordSection.CONTACT -> {
             put("phone", JsonPrimitive(phone))
             put("extraContactName", str(extraContactName))
+            put("extraContactRelation", str(extraContactRelation))
             put("extraPhone", str(extraPhone))
         }
         RecordSection.COMPANION -> {
@@ -233,7 +236,10 @@ internal fun copySection(from: RecordEntity, to: RecordEntity, section: RecordSe
         fullName = from.fullName, sex = from.sex, age = from.age, insurance = from.insurance,
         weightKg = from.weightKg, heightCm = from.heightCm, priorSymptoms = from.priorSymptoms,
     )
-    RecordSection.CONTACT -> to.copy(phone = from.phone, extraContactName = from.extraContactName, extraPhone = from.extraPhone)
+    RecordSection.CONTACT -> to.copy(
+        phone = from.phone, extraContactName = from.extraContactName,
+        extraContactRelation = from.extraContactRelation, extraPhone = from.extraPhone,
+    )
     RecordSection.COMPANION -> to.copy(guardianName = from.guardianName, guardianRelationship = from.guardianRelationship)
     RecordSection.CONSENT -> to.copy(
         consentStatus = from.consentStatus, consentSignerName = from.consentSignerName,
@@ -302,6 +308,7 @@ internal fun ParticipantDto.toEntity(local: RecordEntity?): RecordEntity {
         missingForSepa = missingForSepa, syncError = null, conflict = null,
         surveyQuestionIds = surveyQuestionIds,
         groupTestPre = groupTest?.pre, groupTestPost = groupTest?.post,
+        extraContactRelation = extraContactRelation,
     )
 }
 
@@ -342,7 +349,7 @@ internal fun ConflictColumn.server(): ParticipantDto =
     NetworkJson.decodeFromString(ParticipantDto.serializer(), serverJson)
 
 private fun ParticipantDto.summary(section: RecordSection): String = when (section) {
-    RecordSection.DOCUMENT -> "$documentType $dni"
+    RecordSection.DOCUMENT -> if (dni.isBlank()) "Sin documento" else "$documentType $dni"
     RecordSection.IDENTITY -> listOfNotNull(fullName, age?.let { "$it años" }).joinToString(" · ")
     RecordSection.CONTACT -> listOfNotNull(
         phone.takeIf { it.isNotBlank() }?.let(::groupPhone),

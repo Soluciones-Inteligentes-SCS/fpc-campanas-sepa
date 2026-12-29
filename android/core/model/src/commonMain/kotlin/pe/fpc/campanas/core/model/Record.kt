@@ -24,6 +24,9 @@ enum class DocumentType(val length: Int) { DNI(8), CE(9), CPP(9) }
 
 fun DocumentType.isValid(number: String): Boolean = number.length == length && number.all { it.isDigit() }
 
+/** El documento es opcional (acuerdo 16/12): vacío vale; escrito, debe estar completo. */
+fun DocumentType.isValidOrBlank(number: String): Boolean = number.isEmpty() || isValid(number)
+
 /** Dónde nació la ficha. Las de la web también se ven y se editan en la app. */
 enum class RecordOrigin { APP, WEB, IMPORT }
 
@@ -113,6 +116,8 @@ data class BeneficiaryRecord(
     val phone: String,
     val extraContactName: String?,
     val extraPhone: String?,
+    /** Relación del contacto secundario (Familiar, Enfermera, Personal de salud…). */
+    val extraContactRelation: String? = null,
     val insurance: Insurance?,
     val testTaken: Boolean?,
     val priorSymptoms: String?,
@@ -170,6 +175,14 @@ data class BeneficiaryRecord(
     /** Menor de 18 o ficha infantil: firma y responde el acompañante (decisión del 14/12). */
     val isMinor: Boolean get() = form == Form.CHILD || (age != null && age < 18)
 
+    val hasDocument: Boolean get() = dni.isNotBlank()
+
+    /** «DNI 12345678», o `null` si se registró sin documento. */
+    val documentLabel: String? get() = if (hasDocument) "${documentType.name} $dni" else null
+
+    /** Tiene acompañante (obligatorio en menores, opcional en adultos). */
+    val hasCompanion: Boolean get() = !guardianName.isNullOrBlank()
+
     val refused: Boolean get() = consent.status == ConsentStatus.REFUSED && status == RecordStatus.SAVED
 
     /** Hay algo del teléfono que el servidor todavía no tiene. */
@@ -186,14 +199,16 @@ data class SectionConflict(
 )
 
 /** Dato que falta para que la ficha esté completa. No bloquea guardar (FM-38). */
-enum class MissingItem { NAME, SEX, AGE, PHONE, INSURANCE, COMPANION, CONSENT, RESULTS, SURVEY }
+enum class MissingItem { DOCUMENT, NAME, SEX, AGE, PHONE, INSURANCE, COMPANION, CONSENT, RESULTS, SURVEY }
 
 /**
- * Lo que le falta a la ficha según su actividad. Documento y nombre son el único mínimo para
- * guardar; el resto se completa después sin rehacer el registro.
+ * Lo que le falta a la ficha según su actividad. El nombre es el único mínimo para guardar
+ * (el documento y el celular son opcionales); el resto se completa después, en cualquier
+ * orden, sin rehacer el registro.
  */
 fun BeneficiaryRecord.missing(activity: Activity?, surveyQuestionIds: List<String>): List<MissingItem> = buildList {
     if (refused) return@buildList
+    if (!hasDocument) add(MissingItem.DOCUMENT)
     if (fullName.isBlank()) add(MissingItem.NAME)
     if (sex == null) add(MissingItem.SEX)
     if (form != Form.CHILD && age == null) add(MissingItem.AGE)

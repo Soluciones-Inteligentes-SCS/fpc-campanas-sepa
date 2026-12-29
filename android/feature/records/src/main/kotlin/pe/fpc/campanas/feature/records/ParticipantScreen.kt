@@ -222,7 +222,7 @@ private fun Header(state: ParticipantDetailState, record: BeneficiaryRecord) {
         Text(text = record.fullName.ifBlank { "—" }, style = CampanasTheme.typography.titleMedium, color = c.heading)
         Text(
             text = listOfNotNull(
-                "${record.documentType.name} ${record.dni}",
+                record.documentLabel ?: stringResource(R.string.part_no_document),
                 record.age?.let { stringResource(R.string.part_age, it) },
                 record.sex?.let { stringResource(if (it == Sex.FEMALE) R.string.part_female else R.string.part_male) },
             ).joinToString(" · "),
@@ -339,6 +339,7 @@ private fun sectionLabel(section: RecordSection): String = stringResource(
 @Composable
 private fun missingLabel(item: MissingItem): String = stringResource(
     when (item) {
+        MissingItem.DOCUMENT -> R.string.missing_document
         MissingItem.NAME -> R.string.missing_name
         MissingItem.SEX -> R.string.missing_sex
         MissingItem.AGE -> R.string.missing_age
@@ -354,7 +355,7 @@ private fun missingLabel(item: MissingItem): String = stringResource(
 /** Resumen de una sección en una o dos líneas. Vacío = le falta. */
 @Composable
 private fun sectionLines(state: ParticipantDetailState, r: BeneficiaryRecord, section: RecordSection): List<String> = when (section) {
-    RecordSection.DOCUMENT -> listOf("${r.documentType.name} ${r.dni}")
+    RecordSection.DOCUMENT -> listOfNotNull(r.documentLabel)
     RecordSection.IDENTITY -> listOf(
         listOfNotNull(
             r.fullName.ifBlank { null },
@@ -371,7 +372,10 @@ private fun sectionLines(state: ParticipantDetailState, r: BeneficiaryRecord, se
     )
     RecordSection.CONTACT -> listOfNotNull(
         r.phone.takeIf { it.isNotBlank() }?.let(::groupPhone),
-        r.extraPhone?.let { stringResource(R.string.part_extra_contact, r.extraContactName ?: "", groupPhone(it)) },
+        r.extraPhone?.let {
+            val who = listOfNotNull(r.extraContactName, r.extraContactRelation?.let { rel -> "($rel)" }).joinToString(" ")
+            stringResource(R.string.part_extra_contact, who, groupPhone(it))
+        },
     )
     RecordSection.COMPANION -> listOfNotNull(
         listOfNotNull(r.guardianName, r.guardianRelationship).joinToString(" · ").ifBlank { null },

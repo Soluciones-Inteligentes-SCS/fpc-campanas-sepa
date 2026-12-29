@@ -133,6 +133,7 @@ private fun CampaignDto.toEntity(position: Int) = CampaignEntity(
     accessFrom = access?.validFrom,
     accessUntil = access?.validUntil,
     groupTestMax = groupTest?.maxScore,
+    accessCode = accessCode,
 )
 
 private fun IndividualSurveyDto.toEntity() = SurveyEntity(
@@ -198,6 +199,7 @@ private fun CampaignEntity.toModel(): Campaign {
         accessFrom = accessFrom?.let { runCatching { Instant.parse(it) }.getOrNull() },
         accessUntil = accessUntil?.let { runCatching { Instant.parse(it) }.getOrNull() },
         groupTestMax = groupTestMax,
+        accessCode = accessCode,
     )
 }
 

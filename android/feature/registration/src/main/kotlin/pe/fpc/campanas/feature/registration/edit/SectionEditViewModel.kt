@@ -266,7 +266,7 @@ class SectionEditViewModel(
             return
         }
         viewModelScope.launch {
-            if (args.section == RecordSection.DOCUMENT) {
+            if (args.section == RecordSection.DOCUMENT && form.document.isNotBlank()) {
                 val choices = form.choices.value
                 // El servidor no acepta dos fichas con el mismo documento en la misma actividad.
                 val duplicate = recordRepository.findByDocument(choices.documentType, form.document)

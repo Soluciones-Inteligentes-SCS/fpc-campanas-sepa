@@ -30,6 +30,8 @@ data class RecordDto(
     val guardianName: String?,
     val phone: String,
     val extraContactName: String?,
+    /** Relación del contacto secundario con la persona (Familiar, Enfermera…). */
+    val extraContactRelation: String? = null,
     val extraPhone: String?,
     val insurance: String?,
     val testTaken: Boolean?,
@@ -94,6 +96,7 @@ data class ParticipantDto(
     val guardianName: String? = null,
     val guardianRelationship: String? = null,
     val extraContactName: String? = null,
+    val extraContactRelation: String? = null,
     val extraPhone: String? = null,
     val testTaken: Boolean? = null,
     val examsTaken: List<String> = emptyList(),

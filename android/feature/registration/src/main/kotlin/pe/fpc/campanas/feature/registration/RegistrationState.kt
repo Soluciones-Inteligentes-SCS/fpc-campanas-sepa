@@ -104,6 +104,9 @@ sealed interface RegistrationAction {
     data object OnPlayAudio : RegistrationAction
     data object OnDeleteAudio : RegistrationAction
     data object OnSave : RegistrationAction
+
+    /** Guarda al participante ya, con lo que tenga; lo demás se completa desde su ficha. */
+    data object OnSaveNow : RegistrationAction
     data object OnRegisterAnother : RegistrationAction
     data object OnViewRecord : RegistrationAction
     data object OnGoToday : RegistrationAction

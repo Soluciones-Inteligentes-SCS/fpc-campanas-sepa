@@ -14,6 +14,7 @@ import {
   clearFailedLoginAttempts,
 } from '../services/security.service';
 import {
+  accesoLibre,
   campanasConAcceso,
   dentro,
   finDia,
@@ -31,19 +32,19 @@ type Usuario = (typeof store.usuarios)[number];
  * acotado por el fin de su periodo de activación.
  */
 function accesoDe(user: Usuario): MobileSessionDto['access'] {
-  const ventanas = user.accesoPermanente
+  const libre = accesoLibre(user);
+  const ventanas = libre
     ? [{ hasta: null }]
     : campanasConAcceso(store.campanas, user).map((x) => x.ventana);
   const campanas = ventanas.some((v) => !v.hasta) ? null : (ventanas.map((v) => v.hasta!).sort().pop() ?? null);
-  const tope = [campanas, user.vigenciaHasta ?? null].filter((x): x is string => !!x).sort()[0];
-  return { permanent: !!user.accesoPermanente, validUntil: tope ? finDia(tope) : null };
+  // El administrador no tiene tope; los demás, el fin de su periodo de activación.
+  const periodo = user.rol === 'Administrador' ? null : (user.vigenciaHasta ?? null);
+  const tope = [campanas, periodo].filter((x): x is string => !!x).sort()[0];
+  return { permanent: libre, validUntil: tope ? finDia(tope) : null };
 }
 
 const mobileRoleOf = (rol: Usuario['rol']): MobileSessionDto['user']['role'] =>
   rol === 'Administrador' ? 'ADMINISTRADOR' : rol === 'Coordinador' ? 'COORDINADOR' : 'PROMOTER';
-
-const canUseMobileApp = (u: Usuario) =>
-  u.rol === 'Promotor' || Boolean(u.usaAppCampo) || Boolean(u.accesoPermanente) || store.campanas.some((c) => integrante(c, u.id));
 
 function sessionFor(user: Usuario): MobileSessionDto {
   return {
@@ -60,8 +61,8 @@ function sessionFor(user: Usuario): MobileSessionDto {
 }
 
 /**
- * POST /api/mobile/auth/login — usuario, contraseña y código de la campaña. Sin correo: el
- * promotor entra una vez con señal antes de viajar y luego abre la app con su PIN.
+ * POST /api/mobile/auth/login — usuario, contraseña y código de la campaña (no lo necesita quien
+ * tiene acceso libre, ver `accesoLibre`). Sin correo: el promotor entra una vez con señal antes de viajar y luego abre la app con su PIN.
  */
 export function mobileLogin(req: Request, res: Response) {
   const { email, password, accessCode } = (req.body ?? {}) as Record<string, unknown>;
@@ -83,9 +84,9 @@ export function mobileLogin(req: Request, res: Response) {
   }
   if (!user.activo) return res.status(403).json({ error: 'ACCOUNT_DISABLED' });
   if (!usuarioVigente(user)) return res.status(403).json({ error: 'ACCOUNT_OUT_OF_PERIOD' });
-  if (!canUseMobileApp(user)) return res.status(403).json({ error: 'MOBILE_ACCESS_DISABLED' });
-
-  if (!user.accesoPermanente) {
+  // Todos los roles entran a la app. Administrador y coordinador (salvo que la web lo limite)
+  // entran sin código ni ventana; el promotor, con el código de su campaña.
+  if (!accesoLibre(user)) {
     const code = normalizarCodigo(accessCode);
     if (!code) return res.status(400).json({ error: 'ACCESS_CODE_REQUIRED' });
     const c = store.campanas.find((x) => x.visibleApp && x.estado === 'Activa' && x.codigoAcceso === code);
@@ -131,7 +132,7 @@ export function mobileRefresh(req: Request, res: Response) {
   if (!payload?.refresh || !payload.mobile) return res.status(401).json({ error: 'SESSION_REVOKED' });
   const user = store.usuarios.find((u) => u.id === payload.sub);
   if (!usuarioVigente(user)) return res.status(401).json({ error: 'SESSION_REVOKED' });
-  if (!user.accesoPermanente && !store.campanas.some((c) => integrante(c, user.id)))
+  if (!accesoLibre(user) && !store.campanas.some((c) => integrante(c, user.id)))
     return res.status(401).json({ error: 'SESSION_REVOKED' });
   revokeJwtToken(refreshToken);
   return res.json(sessionFor(user));

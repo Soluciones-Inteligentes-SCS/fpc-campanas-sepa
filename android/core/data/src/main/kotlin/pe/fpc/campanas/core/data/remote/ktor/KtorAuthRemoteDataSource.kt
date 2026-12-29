@@ -49,6 +49,7 @@ internal fun toAuthError(error: ApiError): AuthError {
         ApiErrorCodes.INVALID_CREDENTIALS -> AuthError.InvalidCredentials
         ApiErrorCodes.ACCOUNT_DISABLED -> AuthError.AccountDisabled
         ApiErrorCodes.ACCOUNT_OUT_OF_PERIOD -> AuthError.AccountOutOfPeriod
+        ApiErrorCodes.MOBILE_ACCESS_DISABLED -> AuthError.MobileAccessDisabled
         ApiErrorCodes.ACCESS_CODE_REQUIRED -> AuthError.AccessCodeRequired
         ApiErrorCodes.ACCESS_CODE_INVALID -> AuthError.AccessCodeInvalid
         ApiErrorCodes.NOT_ASSIGNED -> AuthError.NotAssigned(detail.campaignName)

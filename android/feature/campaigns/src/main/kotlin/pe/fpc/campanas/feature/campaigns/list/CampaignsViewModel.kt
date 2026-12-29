@@ -21,6 +21,7 @@ import pe.fpc.campanas.core.model.Activity
 import pe.fpc.campanas.core.model.ConsentTemplate
 import pe.fpc.campanas.core.model.RecordStatus
 import pe.fpc.campanas.core.model.SignerRole
+import pe.fpc.campanas.core.model.UserRole
 import pe.fpc.campanas.feature.campaigns.activityLabel
 import pe.fpc.campanas.feature.campaigns.dateRange
 import pe.fpc.campanas.feature.campaigns.today
@@ -118,6 +119,8 @@ data class CampaignDetailState(
     val dates: String = "",
     val activities: ImmutableList<ActivityUi> = persistentListOf(),
     val consentPlain: String? = null,
+    /** Código de la campaña para compartir con el equipo (solo coordinador o administrador). */
+    val accessCode: String? = null,
 )
 
 sealed interface CampaignDetailEvent {
@@ -158,6 +161,7 @@ class CampaignDetailViewModel(
                 activityUi(a, today, types, surveyNames, saved.filter { it.activityId == a.id }, user?.id, context.selected?.activity?.id)
             }.toImmutableList(),
             consentPlain = consentPlain(templates),
+            accessCode = campaign.accessCode?.takeIf { user?.role != UserRole.PROMOTER },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CampaignDetailState())
 

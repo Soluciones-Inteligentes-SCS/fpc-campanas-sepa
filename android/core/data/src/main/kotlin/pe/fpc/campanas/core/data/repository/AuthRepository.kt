@@ -25,6 +25,7 @@ sealed interface AuthError : Error {
     data object InvalidCredentials : AuthError
     data object AccountDisabled : AuthError
     data object AccountOutOfPeriod : AuthError
+    data object MobileAccessDisabled : AuthError
     data object AccessCodeRequired : AuthError
     data object AccessCodeInvalid : AuthError
     data class NotAssigned(val campaignName: String?) : AuthError
@@ -64,8 +65,9 @@ interface AuthRepository {
     val accessUntil: Flow<Instant?>
 
     /**
-     * Ingreso con usuario, contraseña y el código de la campaña. Con acceso permanente el
-     * código puede ir vacío. Necesita señal; después la app abre con el PIN.
+     * Ingreso con usuario, contraseña y el código de la campaña. Todos los roles entran:
+     * administrador siempre sin código ni límite; coordinador también, salvo que la web lo
+     * limite; promotor con el código, salvo acceso permanente. Necesita señal; después la app abre con el PIN.
      */
     suspend fun login(email: String, password: String, accessCode: String?): EmptyResult<AuthError>
 

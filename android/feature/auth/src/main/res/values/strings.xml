@@ -10,7 +10,7 @@
     <string name="auth_password_placeholder">Su contraseña</string>
     <string name="auth_code_label">Código de la campaña</string>
     <string name="auth_code_placeholder">Ej. 8E5RBN</string>
-    <string name="auth_code_helper">Se lo da su coordinador. Si tiene acceso permanente, déjelo vacío.</string>
+    <string name="auth_code_helper">Promotores: se lo da su coordinador. Coordinadores, administradores y quien tiene acceso permanente pueden dejarlo vacío.</string>
     <string name="auth_continue">Ingresar</string>
     <string name="auth_login_hint">Necesita señal solo esta vez. Después abrirá la app con un PIN, también sin internet.</string>
     <string name="auth_offline">Sin conexión. Para ingresar la primera vez necesita internet.</string>
@@ -19,7 +19,8 @@
     <string name="auth_error_credentials">Usuario o contraseña incorrectos.</string>
     <string name="auth_error_disabled">Su cuenta está desactivada. Hable con su coordinador.</string>
     <string name="auth_error_out_of_period">Su cuenta no está activa en estas fechas. Hable con su coordinador.</string>
-    <string name="auth_error_code_required">Escriba el código de la campaña.</string>
+    <string name="auth_error_mobile_disabled">Su cuenta no tiene habilitada la app de campo. Pida que la habiliten en la web.</string>
+    <string name="auth_error_code_required">Escriba el código de la campaña. Si es coordinador, su cuenta está limitada a campañas: pida el código o acceso permanente.</string>
     <string name="auth_error_code_invalid">El código no es de ninguna campaña. Revíselo con su coordinador.</string>
     <string name="auth_error_not_assigned">No está en el equipo de «%1$s». Pida a su coordinador que lo agregue.</string>
     <string name="auth_error_window_future">Su acceso a «%1$s» empieza el %2$s.</string>

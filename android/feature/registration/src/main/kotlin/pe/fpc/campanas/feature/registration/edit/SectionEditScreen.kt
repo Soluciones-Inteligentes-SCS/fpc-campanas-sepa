@@ -177,6 +177,7 @@ fun SectionEditScreen(state: SectionEditState, form: RecordForm, onAction: (Sect
                 choices = state.choices,
                 nameError = state.companionError,
                 onAction = formAction,
+                minor = state.minor,
             )
             RecordSection.CONSENT -> ConsentSection(
                 text = state.consentText,

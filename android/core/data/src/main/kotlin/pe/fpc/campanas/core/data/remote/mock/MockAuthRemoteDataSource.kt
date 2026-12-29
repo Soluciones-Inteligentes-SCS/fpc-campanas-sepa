@@ -15,7 +15,9 @@ import kotlin.time.Duration.Companion.days
 
 /**
  * Backend de acceso simulado (docs/api.md §Mocks): cualquier correo con la contraseña
- * [MOCK_PASSWORD] y el código de campaña [MOCK_CODE]. Respeta la red real del teléfono.
+ * [MOCK_PASSWORD] y el código de campaña [MOCK_CODE]. Un usuario que empieza con «admin» o
+ * «coord» entra como administrador o coordinador, sin código ni límite de tiempo, como en la
+ * API. Respeta la red real del teléfono.
  */
 internal class MockAuthRemoteDataSource(
     private val connectivity: ConnectivityObserver,
@@ -26,9 +28,18 @@ internal class MockAuthRemoteDataSource(
         delay(MOCK_LATENCY_MS)
         if (!connectivity.isOnlineNow()) return Result.Failure(AuthError.Network(DataError.Network.NO_INTERNET))
         if (password != MOCK_PASSWORD) return Result.Failure(AuthError.InvalidCredentials)
-        val code = accessCode?.uppercase()?.filter { it.isLetterOrDigit() }.orEmpty()
-        if (code.isEmpty()) return Result.Failure(AuthError.AccessCodeRequired)
-        if (code != MOCK_CODE) return Result.Failure(AuthError.AccessCodeInvalid)
+        val user = email.lowercase()
+        val role = when {
+            user.startsWith("admin") -> "ADMINISTRADOR"
+            user.startsWith("coord") -> "COORDINADOR"
+            else -> "PROMOTER"
+        }
+        val free = role != "PROMOTER"
+        if (!free) {
+            val code = accessCode?.uppercase()?.filter { it.isLetterOrDigit() }.orEmpty()
+            if (code.isEmpty()) return Result.Failure(AuthError.AccessCodeRequired)
+            if (code != MOCK_CODE) return Result.Failure(AuthError.AccessCodeInvalid)
+        }
         val now = clock.now()
         return Result.Success(
             MobileSessionDto(
@@ -38,10 +49,14 @@ internal class MockAuthRemoteDataSource(
                     id = "mock-${email.lowercase()}",
                     name = nameFrom(email),
                     email = email,
-                    role = "PROMOTER",
+                    role = role,
                 ),
                 serverTime = now.toString(),
-                access = SessionAccessDto(permanent = false, validUntil = (now + 30.days).toString()),
+                access = if (free) {
+                    SessionAccessDto(permanent = true, validUntil = null)
+                } else {
+                    SessionAccessDto(permanent = false, validUntil = (now + 30.days).toString())
+                },
             ),
         )
     }

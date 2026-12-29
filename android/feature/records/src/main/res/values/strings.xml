@@ -82,6 +82,8 @@
     <string name="section_survey">Encuesta</string>
     <string name="section_observation">Observación</string>
 
+    <string name="missing_document">Documento</string>
+    <string name="part_no_document">Sin documento</string>
     <string name="missing_name">Nombre</string>
     <string name="missing_sex">Sexo</string>
     <string name="missing_age">Edad</string>

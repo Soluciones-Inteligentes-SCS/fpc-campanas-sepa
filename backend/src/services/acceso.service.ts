@@ -21,9 +21,23 @@ export interface Ventana {
   hasta: string | null;
 }
 
-/** Usuario habilitado hoy: interruptor encendido y dentro de su periodo de activación. */
+/**
+ * Acceso libre a la app de campo: sin código de campaña ni ventana.
+ * - Administrador: siempre.
+ * - Coordinador: salvo que la web lo limite (doble rol «usa la app de campo» con acceso por campaña).
+ * - Promotor: solo con acceso permanente.
+ */
+export const accesoLibre = (u: Usuario) =>
+  u.rol === 'Administrador' ||
+  (u.rol === 'Coordinador' ? !(u.usaAppCampo && !u.accesoPermanente) : Boolean(u.accesoPermanente));
+
+/**
+ * Usuario habilitado hoy: interruptor encendido y dentro de su periodo de activación.
+ * El administrador siempre tiene acceso: su periodo no lo limita.
+ */
 export function usuarioVigente(u: Usuario | undefined, ms = Date.now()): u is Usuario {
   if (!u?.activo) return false;
+  if (u.rol === 'Administrador') return true;
   const hoy = diaLima(ms);
   return (!u.vigenciaDesde || hoy >= u.vigenciaDesde) && (!u.vigenciaHasta || hoy <= u.vigenciaHasta);
 }
@@ -62,13 +76,13 @@ export const integrante = (c: WebCampaignModel, userId: string) =>
   (c.equipo ?? []).find((a) => a.usuarioId === userId);
 
 /**
- * Campañas a las que el usuario entra ahora, con su ventana. Un usuario con acceso permanente
- * ve todas las campañas publicadas en la app, sin ventana.
+ * Campañas a las que el usuario entra ahora, con su ventana. Un usuario con acceso libre
+ * ([accesoLibre]) ve todas las campañas publicadas en la app, sin ventana.
  */
 export function campanasConAcceso(campanas: WebCampaignModel[], u: Usuario, ms = Date.now()) {
   if (!usuarioVigente(u, ms)) return [];
   return campanas.filter(enApp).flatMap((c) => {
-    if (u.accesoPermanente) return [{ campana: c, ventana: { desde: null, hasta: null } as Ventana }];
+    if (accesoLibre(u)) return [{ campana: c, ventana: { desde: null, hasta: null } as Ventana }];
     const a = integrante(c, u.id);
     if (!a) return [];
     const ventana = ventanaDe(c, a);
@@ -81,7 +95,7 @@ export function campanasConAcceso(campanas: WebCampaignModel[], u: Usuario, ms =
  * haya cerrado, porque la app sube sin señal lo que registró dentro de ella.
  */
 export const puedeEscribir = (c: WebCampaignModel | undefined, u: Usuario | undefined) =>
-  !!c && !!u && (u.accesoPermanente || !!integrante(c, u.id));
+  !!c && !!u && (accesoLibre(u) || !!integrante(c, u.id));
 
 /** Marca de la sede para fichas creadas fuera de la ventana o con el reloj del teléfono adelantado. */
 export function alertaAcceso(
@@ -93,7 +107,7 @@ export function alertaAcceso(
   const ms = Date.parse(createdAt);
   if (!Number.isFinite(ms)) return null;
   if (ms > recibido + 10 * 60 * 1000) return 'CLOCK_AHEAD';
-  if (u.accesoPermanente) return null;
+  if (accesoLibre(u)) return null;
   const a = integrante(c, u.id);
   return a && dentro(ventanaDe(c, a), ms) ? null : 'OUTSIDE_WINDOW';
 }

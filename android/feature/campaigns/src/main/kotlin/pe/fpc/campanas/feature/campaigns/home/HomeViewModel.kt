@@ -157,9 +157,9 @@ class HomeViewModel(
             nextActivity = next?.let { "${activityLabel(it.activity)}, ${shortDay(it.activity.startDate)}" },
             todayCount = todays.size,
             todayFindings = todays.count { it.hasFinding },
-            drafts = own.filter { it.status == RecordStatus.DRAFT && it.dni.isNotBlank() }
+            drafts = own.filter { it.status == RecordStatus.DRAFT && (it.dni.isNotBlank() || it.fullName.isNotBlank()) }
                 .sortedByDescending { it.updatedAt }
-                .map { DraftUi(it.id, it.activityId.orEmpty(), it.fullName.ifBlank { "${it.documentType.name} ${it.dni}" }, it.updatedAt) }
+                .map { DraftUi(it.id, it.activityId.orEmpty(), it.fullName.ifBlank { it.documentLabel.orEmpty() }, it.updatedAt) }
                 .toImmutableList(),
             missingIds = missing.map { it.id }.toImmutableList(),
             showPicker = ui.showPicker,
