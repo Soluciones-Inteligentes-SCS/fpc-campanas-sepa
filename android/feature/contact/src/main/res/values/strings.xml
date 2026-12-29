@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fu_title">Seguimiento</string>
+    <string name="fu_subtitle">Cómo avanzan en SEPA los casos con hallazgo</string>
+    <string name="fu_updated">Actualizado con SEPA %1$s</string>
+    <string name="fu_show_all">Ver toda la campaña</string>
+    <string name="fu_empty_title">Aún no tienes casos con hallazgo</string>
+    <string name="fu_empty_body">Aquí verás cómo avanzan en SEPA.</string>
+    <string name="fu_stage_in_review">En revisión en la sede</string>
+    <string name="fu_stage_sent">Enviado a SEPA</string>
+    <string name="fu_stage_contacted">Contactado</string>
+    <string name="fu_stage_active">Paciente activo</string>
+    <string name="fu_stage_not_enrolled">No enrolado</string>
+    <string name="fu_positive">Positivo</string>
+    <string name="fu_suspected">Sospechoso</string>
+    <string name="fu_unreachable">No la pudieron contactar · %1$d intentos</string>
+    <string name="fu_check_phone">Revisar celular</string>
+    <string name="fu_closure_unreachable">No se la pudo contactar.</string>
+    <string name="fu_closure_refused">No quiso continuar.</string>
+    <string name="fu_closure_not_eligible">No cumple las condiciones del programa.</string>
+    <string name="fu_closure_already">La derivaron a otro lugar.</string>
+    <string name="fu_closure_invalid_data">Sus datos de contacto no eran correctos.</string>
+    <string name="fu_closure_orientation">Solo recibió orientación.</string>
+    <string name="fu_closure_do_not_contact">Pidió que no la contacten.</string>
+    <string name="fu_closure_other">SEPA cerró el caso.</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_no_internet">Sin conexión. Conéctese a internet e intente de nuevo.</string>
+    <string name="error_timeout">El servidor tardó demasiado. Intente de nuevo.</string>
+    <string name="error_server">El servidor no respondió bien. Intente más tarde.</string>
+    <string name="error_too_many_requests">Demasiados intentos. Espere un momento.</string>
+    <string name="error_disk_full">El teléfono no tiene espacio suficiente.</string>
+    <string name="error_unknown">Algo salió mal. Intente de nuevo.</string>
+</resources>

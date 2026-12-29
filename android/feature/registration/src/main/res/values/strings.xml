@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Comunes -->
+    <string name="reg_back">Atrás</string>
+    <string name="reg_exit">Salir</string>
+    <string name="reg_continue">Continuar</string>
+    <string name="reg_next">Siguiente</string>
+    <string name="reg_skip">Saltar pregunta</string>
+    <string name="reg_back_to_review">Volver a revisar</string>
+    <string name="reg_the_person">la persona</string>
+    <string name="reg_go_today">Ir a Hoy</string>
+    <string name="reg_missing_activity_title">Esta actividad ya no está en tu teléfono</string>
+    <string name="reg_missing_activity_body">Puede que la sede la haya despublicado. Actualiza las campañas desde Hoy y elige otra actividad.</string>
+
+    <!-- Pasos -->
+    <string name="reg_step_document">¿Ya está registrada?</string>
+    <string name="reg_step_person">Datos y contacto</string>
+    <string name="reg_step_consent">Consentimiento</string>
+    <string name="reg_step_exams">Pruebas</string>
+    <string name="reg_step_survey">Encuesta</string>
+    <string name="reg_step_review">Revisar y guardar</string>
+
+    <!-- Secciones -->
+    <string name="reg_section_document">Documento</string>
+    <string name="reg_section_identity">Identidad</string>
+    <string name="reg_section_contact">Contacto</string>
+    <string name="reg_section_companion">Acompañante</string>
+    <string name="reg_section_observation">Observación</string>
+
+    <!-- Documento (M-50) -->
+    <string name="reg_doc_type">Tipo de documento</string>
+    <string name="reg_doc_ce">CE</string>
+    <string name="reg_doc_number">Número de documento</string>
+    <string name="reg_doc_length">%1$d dígitos</string>
+    <string name="reg_doc_error">El documento tiene %1$d dígitos.</string>
+    <string name="reg_doc_required">Sin documento no se puede registrar. Pídele su DNI, carné de extranjería o permiso temporal.</string>
+    <string name="reg_match_same">%1$s ya está registrada en esta actividad. Abre su ficha para completar o corregir.</string>
+    <string name="reg_match_open">Abrir su ficha</string>
+    <string name="reg_match_other">Registrada antes en %1$s</string>
+    <string name="reg_match_use">Usar sus datos</string>
+
+    <!-- Identidad y contacto (M-51) -->
+    <string name="reg_name">Nombre completo</string>
+    <string name="reg_name_child">Nombre completo del niño o niña</string>
+    <string name="reg_name_placeholder">Como figura en su documento</string>
+    <string name="reg_name_error">Escribe su nombre: sin nombre no se puede guardar.</string>
+    <string name="reg_sex">Sexo</string>
+    <string name="reg_sex_female">Mujer</string>
+    <string name="reg_sex_male">Hombre</string>
+    <string name="reg_age">Edad</string>
+    <string name="reg_age_years">%1$d años</string>
+    <string name="reg_age_error">Revisa la edad.</string>
+    <string name="reg_insurance">Seguro</string>
+    <string name="reg_insurance_other">Otro</string>
+    <string name="reg_weight">Peso (kg)</string>
+    <string name="reg_height">Talla (cm)</string>
+    <string name="reg_add_body">Agregar peso y talla</string>
+    <string name="reg_phone">Celular</string>
+    <string name="reg_phone_companion">Celular del acompañante</string>
+    <string name="reg_phone_helper">Para que SEPA pueda llamarla si hace falta.</string>
+    <string name="reg_phone_error">El celular tiene 9 dígitos y empieza con 9.</string>
+    <string name="reg_add_extra">Agregar otro contacto</string>
+    <string name="reg_add_extra_suggested">¿No tiene celular? Agrega otro contacto</string>
+    <string name="reg_extra_name">Nombre del otro contacto</string>
+    <string name="reg_extra_phone">Celular del otro contacto</string>
+    <string name="reg_companion_name">Nombre del acompañante</string>
+    <string name="reg_companion_relationship">Parentesco</string>
+    <string name="reg_companion_error">Un menor necesita acompañante: firma y responde por él o ella.</string>
+    <string name="reg_readback_title">Léelo en voz alta</string>
+    <string name="reg_readback_desc">Pídele que confirme su celular. Un número mal escrito impide que SEPA la llame.</string>
+    <string name="reg_readback_ok">Es correcto</string>
+    <string name="reg_readback_fix">Corregir</string>
+
+    <!-- Consentimiento (M-52) -->
+    <string name="reg_consent_handover">Entrega el teléfono a %1$s.</string>
+    <string name="reg_consent_no_template">No hay consentimiento vigente en el teléfono. Actualiza las campañas o avisa a tu coordinador.</string>
+    <string name="reg_consent_plain_title">En palabras simples</string>
+    <string name="reg_consent_show_legal">Ver texto completo</string>
+    <string name="reg_consent_hide_legal">Ocultar texto completo</string>
+    <string name="reg_consent_sign_label">Firma con el dedo</string>
+    <string name="reg_consent_version">Versión %1$s</string>
+    <string name="reg_consent_clear">Borrar</string>
+    <string name="reg_consent_sign_error">Falta la firma.</string>
+    <string name="reg_consent_accept">Acepto y firmo</string>
+    <string name="reg_consent_refuse">No acepta</string>
+    <string name="reg_consent_signed_by">Firmado por %1$s</string>
+    <string name="reg_consent_refused">No aceptó</string>
+    <string name="reg_refuse_title">¿%1$s no acepta participar?</string>
+    <string name="reg_refuse_desc">Se registra que no aceptó y termina aquí. No se le hacen más preguntas.</string>
+    <string name="reg_refuse_confirm">Sí, no acepta</string>
+
+    <!-- Pruebas (M-53) -->
+    <string name="reg_result_pending">Pendiente</string>
+    <string name="reg_result_negative">Negativo</string>
+    <string name="reg_result_suspected">Sospechoso</string>
+    <string name="reg_result_positive">Positivo</string>
+    <string name="reg_exam_finding">Es un hallazgo. La sede revisará el caso para derivarlo a SEPA.</string>
+    <string name="reg_exam_results_hq">Los resultados de esta actividad los carga la sede.</string>
+    <string name="reg_exam_free_text">También en esta campaña: %1$s</string>
+    <string name="reg_no_tests_title">¿No se tomó ninguna prueba?</string>
+    <string name="reg_no_tests_desc">Se registrará que no se hizo pruebas. Puedes cambiarlo después desde su ficha.</string>
+    <string name="reg_no_tests_confirm">Ninguna</string>
+    <string name="reg_back_to_tests">Volver a las pruebas</string>
+    <string name="reg_exams_none">Ninguna</string>
+
+    <!-- Encuesta (M-54) -->
+    <string name="reg_question_of">Pregunta %1$d de %2$d</string>
+    <string name="reg_q_single">Elige una</string>
+    <string name="reg_q_multiple">Puedes elegir varias</string>
+    <string name="reg_survey_answered">%1$d de %2$d respondidas</string>
+
+    <!-- Revisar (M-55) -->
+    <string name="reg_missing_title">Le falta</string>
+    <string name="reg_missing_body">Puedes guardar así y completarlo después desde su ficha.</string>
+    <string name="reg_missing_value">Falta</string>
+    <string name="reg_missing_name">Nombre</string>
+    <string name="reg_missing_sex">Sexo</string>
+    <string name="reg_missing_age">Edad</string>
+    <string name="reg_missing_phone">Celular</string>
+    <string name="reg_missing_insurance">Seguro</string>
+    <string name="reg_missing_companion">Acompañante</string>
+    <string name="reg_missing_consent">Firma</string>
+    <string name="reg_missing_results">Resultados</string>
+    <string name="reg_missing_survey">Encuesta</string>
+    <string name="reg_save">Guardar</string>
+    <string name="reg_save_anyway">Guardar así</string>
+
+    <!-- Observación -->
+    <string name="reg_obs_text">Observación</string>
+    <string name="reg_obs_audio_hint">O graba una nota de voz.</string>
+    <string name="reg_obs_recording">Grabando… toca para detener.</string>
+    <string name="reg_obs_audio_saved">Nota de voz de %1$d s.</string>
+    <string name="reg_obs_audio_failed">No se pudo usar el micrófono. Escribe la observación.</string>
+    <string name="reg_obs_play">Escuchar</string>
+    <string name="reg_obs_stop">Detener</string>
+    <string name="reg_obs_delete">Borrar audio</string>
+    <string name="reg_obs_transcription">Transcripción</string>
+
+    <!-- Resultado (M-56, M-57) -->
+    <string name="reg_saved_title">%1$s quedó registrada</string>
+    <string name="reg_saved_body">Guardado en el teléfono. Se envía solo cuando hay señal.</string>
+    <string name="reg_saved_finding">Tiene un hallazgo: la sede revisará su caso.</string>
+    <string name="reg_closed_title">Registramos que %1$s no aceptó participar</string>
+    <string name="reg_closed_body">Gracias por preguntarle.</string>
+    <string name="reg_register_another">Registrar a otra persona</string>
+    <string name="reg_view_record">Ver ficha</string>
+
+    <!-- Corregir sección (M-32) -->
+    <string name="edit_save">Guardar</string>
+    <string name="edit_cancel">Cancelar</string>
+    <string name="edit_discard_title">¿Descartar los cambios?</string>
+    <string name="edit_discard_confirm">Descartar</string>
+    <string name="edit_keep_editing">Seguir editando</string>
+    <string name="edit_duplicate">Ya hay otra ficha con ese documento en esta actividad. Revisa el número.</string>
+    <string name="edit_refuse_desc">Se registra que no aceptó. Lo que ya está en su ficha se conserva.</string>
+    <string name="edit_not_found_title">No encontramos esta ficha</string>
+    <string name="edit_not_found_body">Puede que todavía sea un borrador. Retómalo desde Hoy.</string>
+    <string name="reg_survey_score">%1$d de %2$d pts</string>
+    <string name="reg_survey_score_long">Puntaje: %1$d de %2$d puntos, según lo marcado.</string>
+    <string name="reg_section_group_test">Test grupal</string>
+    <string name="reg_group_hint">Copie el puntaje que marcó en la ficha impresa, de 0 a %1$d. Puede dejar uno vacío y completarlo después.</string>
+    <string name="reg_group_pre">Antes (pre)</string>
+    <string name="reg_group_post">Después (post)</string>
+    <string name="reg_group_placeholder">0 a %1$d</string>
+    <string name="reg_group_error">Escriba un número de 0 a %1$d.</string>
+    <string name="reg_access_closed_title">Tu acceso a esta campaña no está abierto</string>
+    <string name="reg_access_closed_body">Solo puedes registrar participantes en las fechas que te asignó tu coordinador. Lo que ya registraste se sigue subiendo cuando haya señal.</string>
+</resources>

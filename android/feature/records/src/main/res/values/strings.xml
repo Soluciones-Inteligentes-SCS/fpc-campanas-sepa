@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Participantes (M-30) -->
+    <string name="part_title">Participantes</string>
+    <string name="part_count">%1$d registrados</string>
+    <string name="part_roster_at">padrón actualizado %1$s</string>
+    <string name="part_search">Busca por documento o nombre</string>
+    <string name="part_filter_all">Todos</string>
+    <string name="part_filter_mine">Míos</string>
+    <string name="part_filter_today">Hoy</string>
+    <string name="part_filter_missing">Le faltan datos</string>
+    <string name="part_filter_results">Resultado pendiente</string>
+    <string name="part_filter_finding">Con hallazgo</string>
+    <string name="part_all_campaigns">Todas las campañas</string>
+    <string name="part_not_found_title">No hay nadie con documento %1$s</string>
+    <string name="part_not_found_body">Puedes registrarla ahora en la actividad de hoy.</string>
+    <string name="part_not_found_no_context">Elige una actividad en Hoy para registrarla.</string>
+    <string name="part_register_this">Registrar a esta persona</string>
+    <string name="part_empty_title">No hay participantes con este filtro</string>
+    <string name="part_empty_body">Prueba con «Todos» o con otra campaña. El padrón se actualiza cuando hay señal.</string>
+    <string name="part_footer">%1$d participantes</string>
+    <string name="part_tag_problem">Revisar</string>
+    <string name="part_tag_finding">Hallazgo</string>
+    <string name="part_tag_refused">No aceptó</string>
+    <string name="part_tag_no_phone">Le falta celular</string>
+    <string name="part_tag_missing">Le faltan datos</string>
+    <string name="part_tag_unsent">Por enviar</string>
+
+    <!-- Ficha (M-31) -->
+    <string name="part_back">Volver</string>
+    <string name="part_detail_title">Ficha</string>
+    <string name="part_detail_missing_title">Esta ficha ya no está en el teléfono</string>
+    <string name="part_detail_missing_body">Puede que la campaña se haya cerrado. Búscala de nuevo en Participantes.</string>
+    <string name="part_age">%1$d años</string>
+    <string name="part_female">Mujer</string>
+    <string name="part_male">Hombre</string>
+    <string name="part_insurance_other">Otro seguro</string>
+    <string name="part_someone">Otra persona</string>
+    <string name="part_sync_done">Enviado</string>
+    <string name="part_sync_pending">Por enviar</string>
+    <string name="part_sync_problem">No se pudo enviar</string>
+    <string name="part_retry">Reintentar</string>
+    <string name="part_conflict_title">%1$s cambió %2$s mientras lo editabas. ¿Cuál queda?</string>
+    <string name="part_conflict_mine">Lo tuyo</string>
+    <string name="part_conflict_theirs">Lo de %1$s</string>
+    <string name="part_missing_title">Le falta</string>
+    <string name="part_missing_value">Falta</string>
+    <string name="part_missing_sepa">Para derivarla a SEPA falta: %1$s</string>
+    <string name="part_sepa_title">SEPA</string>
+    <string name="part_unreachable">No la pudieron contactar · %1$d intentos. Revisa su celular.</string>
+    <string name="part_edit">Editar</string>
+    <string name="part_pending_section">Guardado · se enviará</string>
+    <string name="part_signature">Firma</string>
+    <string name="part_other_activities">Otras actividades de esta persona</string>
+    <string name="part_register_here">Registrar en la actividad de hoy</string>
+    <string name="part_registered_by">Registrado por %1$s · %2$s</string>
+    <string name="part_edited_by">Editado por %1$s · %2$s</string>
+    <string name="part_extra_contact">Otro contacto: %1$s %2$s</string>
+    <string name="part_consent_signed">Firmado por %1$s</string>
+    <string name="part_consent_refused">No aceptó participar</string>
+    <string name="part_exams_none">No se tomó pruebas</string>
+    <string name="part_result_pending">pendiente</string>
+    <string name="part_result_hq">(sede)</string>
+    <string name="part_survey_answered">%1$d de %2$d respondidas</string>
+    <string name="part_audio">Nota de voz de %1$d s</string>
+    <string name="part_transcription">Transcripción: %1$s</string>
+    <string name="part_no_observation">Sin observación</string>
+    <string name="part_err_duplicate">Ya hay otra ficha con ese documento en esta actividad. Corrige el documento.</string>
+    <string name="part_err_phone">El servidor no aceptó el celular. Corrígelo en Contacto.</string>
+    <string name="part_err_document">El servidor no aceptó el documento. Corrígelo en Documento.</string>
+    <string name="part_err_locked">Ya se envió a SEPA y no se puede cambiar desde la app. Avisa a la sede.</string>
+    <string name="part_err_not_found">La sede ya no tiene esta ficha. Avisa a tu coordinador.</string>
+    <string name="part_err_generic">El servidor no aceptó el cambio. Revisa la ficha y reintenta.</string>
+
+    <!-- Secciones -->
+    <string name="section_document">Documento</string>
+    <string name="section_identity">Identidad</string>
+    <string name="section_contact">Contacto</string>
+    <string name="section_companion">Acompañante</string>
+    <string name="section_consent">Consentimiento</string>
+    <string name="section_exams">Pruebas y resultados</string>
+    <string name="section_survey">Encuesta</string>
+    <string name="section_observation">Observación</string>
+
+    <string name="missing_name">Nombre</string>
+    <string name="missing_sex">Sexo</string>
+    <string name="missing_age">Edad</string>
+    <string name="missing_phone">Celular</string>
+    <string name="missing_insurance">Seguro</string>
+    <string name="missing_companion">Acompañante</string>
+    <string name="missing_consent">Firma</string>
+    <string name="missing_results">Resultados</string>
+    <string name="missing_survey">Encuesta</string>
+
+    <!-- SEPA -->
+    <string name="stage_in_review">En revisión en la sede</string>
+    <string name="stage_sent">Enviado a SEPA</string>
+    <string name="stage_contacted">Contactado</string>
+    <string name="stage_active">Paciente activo</string>
+    <string name="stage_not_enrolled">No enrolado</string>
+    <string name="result_negative">Negativo</string>
+    <string name="result_suspected">Sospechoso</string>
+    <string name="result_positive">Positivo</string>
+    <string name="section_group_test">Test grupal</string>
+    <string name="part_survey_score">Puntaje: %1$d de %2$d</string>
+    <string name="part_group_test">Antes %1$s · Después %2$s</string>
+</resources>

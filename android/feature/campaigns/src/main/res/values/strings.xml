@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hoy (M-10, M-11) -->
+    <string name="home_title">Hoy</string>
+    <string name="home_change">Cambiar</string>
+    <string name="home_out_of_date">Esta actividad no es de hoy. Revisa que sea la correcta.</string>
+    <string name="home_choose_title">¿Dónde registras hoy?</string>
+    <string name="home_choose_detail">Hay %1$d actividades hoy.</string>
+    <string name="home_choose">Elegir</string>
+    <string name="home_no_activity_title">No hay actividades programadas para hoy</string>
+    <string name="home_no_activity_next">Próxima: %1$s.</string>
+    <string name="home_no_activity_body">No hay actividades en los próximos días.</string>
+    <string name="home_other_activity">Registrar en otra actividad</string>
+    <string name="home_first_title">Descarga las campañas para empezar</string>
+    <string name="home_first_body">Necesitas señal solo esta vez. Después puedes registrar sin conexión.</string>
+    <string name="home_download">Descargar campañas</string>
+    <string name="home_downloading">Descargando…</string>
+    <string name="home_downloaded">Campañas y padrón actualizados</string>
+    <string name="home_need_internet">Necesitas conexión para descargar las campañas.</string>
+    <string name="home_today_label">Hoy</string>
+    <plurals name="home_today_count">
+        <item quantity="one">%1$d registrado</item>
+        <item quantity="other">%1$d registrados</item>
+    </plurals>
+    <plurals name="home_today_findings">
+        <item quantity="one">%1$d con hallazgo</item>
+        <item quantity="other">%1$d con hallazgo</item>
+    </plurals>
+    <string name="home_unfinished">Por terminar</string>
+    <string name="home_draft_meta">Sin guardar · %1$s</string>
+    <plurals name="home_missing">
+        <item quantity="one">%1$d con datos faltantes</item>
+        <item quantity="other">%1$d con datos faltantes</item>
+    </plurals>
+    <string name="home_missing_meta">Complétalos cuando puedas</string>
+    <string name="home_day_summary">Resumen del día</string>
+    <string name="home_register">Registrar participante</string>
+    <string name="home_picker_title">¿Dónde estás registrando?</string>
+    <string name="home_picker_desc">Se usa todo el día. Puedes cambiarla cuando quieras.</string>
+    <string name="home_picker_none_today">No hay actividades con registro hoy.</string>
+    <string name="home_picker_others">Otras fechas</string>
+    <string name="home_picker_hide_others">Ocultar otras fechas</string>
+
+    <!-- Campañas (M-20, M-21) -->
+    <string name="camp_title">Campañas</string>
+    <string name="camp_updated">Actualizado %1$s</string>
+    <string name="camp_empty_title">No hay campañas publicadas para la app</string>
+    <string name="camp_empty_body">Tu coordinador las publica desde el portal.</string>
+    <string name="camp_current">En curso</string>
+    <string name="camp_upcoming">Próximas</string>
+    <string name="camp_today">Hoy: %1$s</string>
+    <string name="camp_progress">%1$d participantes · %2$d tuyos</string>
+    <string name="camp_back">Volver</string>
+    <string name="camp_activities">Actividades</string>
+    <string name="camp_no_register">Charla sin registro de participantes</string>
+    <string name="camp_tag_consent">Pide firma</string>
+    <string name="camp_tag_results_field">Resultados en campo</string>
+    <string name="camp_tag_results_hq">Resultados los carga la sede</string>
+    <string name="camp_activity_progress">%1$d registrados · %2$d tuyos · %3$d con hallazgo</string>
+    <string name="camp_register_here">Registrar aquí</string>
+    <string name="camp_register_again">Registrar aquí (actividad actual)</string>
+    <string name="camp_show_consent">Ver el consentimiento</string>
+    <string name="camp_hide_consent">Ocultar el consentimiento</string>
+
+    <!-- Envíos (M-60) -->
+    <string name="sync_title">Envíos</string>
+    <string name="sync_offline">Sin conexión</string>
+    <string name="sync_offline_pending">Sin conexión · %1$d por enviar</string>
+    <string name="sync_all_sent">Todo enviado</string>
+    <string name="sync_sending">Enviando…</string>
+    <plurals name="sync_pending">
+        <item quantity="one">%1$d por enviar</item>
+        <item quantity="other">%1$d por enviar</item>
+    </plurals>
+    <plurals name="sync_problems">
+        <item quantity="one">%1$d con problemas</item>
+        <item quantity="other">%1$d con problemas</item>
+    </plurals>
+    <string name="sync_auto_when_signal">Se enviarán solos cuando tengas señal.</string>
+    <string name="sync_last_push">Último envío: %1$s</string>
+    <string name="sync_never">Todavía no se envió nada desde este teléfono.</string>
+    <string name="sync_session_expired">Tu sesión venció</string>
+    <string name="sync_session_expired_body">Tu sesión venció. Vuelve a ingresar para enviar lo pendiente; no se pierde nada.</string>
+    <string name="sync_relogin">Volver a ingresar</string>
+    <string name="sync_stale">Hay registros sin enviar desde hace más de 24 h. Si no tienes señal, avisa a tu coordinador.</string>
+    <string name="sync_with_problems">Con problemas</string>
+    <string name="sync_open">Abrir ficha</string>
+    <string name="sync_retry">Reintentar</string>
+    <plurals name="sync_show_pending">
+        <item quantity="one">Ver %1$d por enviar</item>
+        <item quantity="other">Ver los %1$d por enviar</item>
+    </plurals>
+    <plurals name="sync_hide_pending">
+        <item quantity="one">Ocultar</item>
+        <item quantity="other">Ocultar</item>
+    </plurals>
+    <string name="sync_send_now">Enviar ahora</string>
+    <string name="sync_done">Enviado</string>
+    <string name="sync_err_conflict">Otra persona cambió lo mismo. Abre la ficha y elige cuál queda.</string>
+    <string name="sync_err_duplicate">Ya hay otra ficha con ese documento en la actividad. Corrige el documento.</string>
+    <string name="sync_err_phone">El celular no es válido. Corrígelo en la ficha.</string>
+    <string name="sync_err_document">El documento no es válido. Corrígelo en la ficha.</string>
+    <string name="sync_err_locked">Ya se envió a SEPA y no se puede cambiar desde la app. Avisa a la sede.</string>
+    <string name="sync_err_generic">El servidor no aceptó el cambio. Revisa la ficha y reintenta.</string>
+
+    <!-- Resumen del día (M-13) -->
+    <string name="day_title">Resumen del día</string>
+    <string name="day_today">Hoy</string>
+    <string name="day_yesterday">Ayer</string>
+    <string name="day_before">Anteayer</string>
+    <string name="day_registered">Registrados</string>
+    <string name="day_findings">Con hallazgo</string>
+    <string name="day_refused">No aceptaron</string>
+    <string name="day_missing">Con datos faltantes</string>
+    <string name="day_to_do">Para revisar</string>
+    <string name="day_failed">No se pudo enviar</string>
+    <string name="day_has_missing">Le faltan datos</string>
+
+    <!-- Cuenta (M-70, M-71) -->
+    <string name="account_title">Cuenta</string>
+    <string name="account_ready_title">Listo para salir</string>
+    <string name="account_ready_campaigns">Campañas (%1$d)</string>
+    <string name="account_ready_activities">Actividades de los próximos 7 días (%1$d)</string>
+    <string name="account_ready_roster">Padrón (%1$d participantes)</string>
+    <string name="account_ready_surveys">Encuestas (%1$d)</string>
+    <string name="account_ready_consent">Consentimientos vigentes (%1$d)</string>
+    <string name="account_ready_nothing_pending">Nada pendiente de envío</string>
+    <string name="account_update_all">Actualizar todo</string>
+    <string name="account_updated">Todo actualizado</string>
+    <string name="account_storage">%1$d MB libres</string>
+    <string name="account_version">versión %1$s</string>
+    <string name="account_logout">Cerrar sesión</string>
+    <string name="account_logout_title">¿Cerrar sesión?</string>
+    <string name="account_logout_desc">Tus registros sin enviar se quedan en el teléfono y se envían cuando vuelvas a ingresar.</string>
+    <plurals name="account_logout_pending">
+        <item quantity="one">Tienes %1$d registro sin enviar.</item>
+        <item quantity="other">Tienes %1$d registros sin enviar.</item>
+    </plurals>
+    <string name="account_cancel">Cancelar</string>
+</resources>

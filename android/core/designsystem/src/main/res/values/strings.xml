@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ds_optional">(opcional)</string>
+    <string name="ds_yes">Sí</string>
+    <string name="ds_no">No</string>
+    <string name="ds_online">En línea</string>
+    <string name="ds_offline">Sin conexión</string>
+    <string name="ds_loading">Cargando</string>
+
+    <string name="ds_otp_label">Código de %1$d dígitos</string>
+
+    <string name="ds_signature_placeholder">Firme aquí con el dedo</string>
+    <string name="ds_signature_area">Recuadro de firma</string>
+    <string name="ds_signature_empty">Sin firma</string>
+    <string name="ds_signature_done">Firmado</string>
+
+    <string name="ds_record_start">Grabar observación</string>
+    <string name="ds_record_stop">Detener grabación</string>
+
+    <string name="ds_workday_closed_hint">Deslice a la derecha para iniciar</string>
+    <string name="ds_workday_open_hint">Jornada abierta · deslice a la izquierda para cerrar</string>
+    <string name="ds_workday_label">Abrir o cerrar jornada</string>
+    <string name="ds_workday_closed">Jornada cerrada</string>
+    <string name="ds_workday_open">Jornada abierta</string>
+    <string name="ds_workday_action_open">Abrir jornada</string>
+    <string name="ds_workday_action_close">Cerrar jornada</string>
+
+    <plurals name="ds_badge_count">
+        <item quantity="one">%1$d pendiente</item>
+        <item quantity="other">%1$d pendientes</item>
+    </plurals>
+</resources>

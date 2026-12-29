@@ -1,0 +1,684 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "85260164fd313c8af9bfcbb945c14124",
+    "entities": [
+      {
+        "tableName": "campaigns",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `form` TEXT NOT NULL, `costCenterCode` TEXT NOT NULL, `costCenterName` TEXT NOT NULL, `region` TEXT NOT NULL, `province` TEXT NOT NULL, `district` TEXT NOT NULL, `populatedCenter` TEXT, `interventions` TEXT NOT NULL, `screenings` TEXT NOT NULL, `freeTextScreenings` TEXT NOT NULL, `surveyIds` TEXT NOT NULL, `position` INTEGER NOT NULL, `startDate` TEXT, `endDate` TEXT, `activities` TEXT NOT NULL, `accessFrom` TEXT, `accessUntil` TEXT, `groupTestMax` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "form",
+            "columnName": "form",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "costCenterCode",
+            "columnName": "costCenterCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "costCenterName",
+            "columnName": "costCenterName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "region",
+            "columnName": "region",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "province",
+            "columnName": "province",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "district",
+            "columnName": "district",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "populatedCenter",
+            "columnName": "populatedCenter",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "interventions",
+            "columnName": "interventions",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenings",
+            "columnName": "screenings",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "freeTextScreenings",
+            "columnName": "freeTextScreenings",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "surveyIds",
+            "columnName": "surveyIds",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startDate",
+            "columnName": "startDate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "endDate",
+            "columnName": "endDate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "activities",
+            "columnName": "activities",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accessFrom",
+            "columnName": "accessFrom",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "accessUntil",
+            "columnName": "accessUntil",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "groupTestMax",
+            "columnName": "groupTestMax",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "cancer_types",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `colorHex` TEXT, `exams` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorHex",
+            "columnName": "colorHex",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "exams",
+            "columnName": "exams",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "surveys",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `questions` TEXT NOT NULL, `questionsToApply` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "questions",
+            "columnName": "questions",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "questionsToApply",
+            "columnName": "questionsToApply",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "workdays",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `userId` TEXT NOT NULL, `openedAtMillis` INTEGER NOT NULL, `closedAtMillis` INTEGER, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "userId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openedAtMillis",
+            "columnName": "openedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "closedAtMillis",
+            "columnName": "closedAtMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "syncState",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `userId` TEXT NOT NULL, `workdayId` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `form` TEXT NOT NULL, `status` TEXT NOT NULL, `fullName` TEXT NOT NULL, `dni` TEXT NOT NULL, `sex` TEXT, `age` INTEGER, `weightKg` REAL, `heightCm` INTEGER, `guardianName` TEXT, `phone` TEXT NOT NULL, `extraContactName` TEXT, `extraPhone` TEXT, `insurance` TEXT, `testTaken` INTEGER, `priorSymptoms` TEXT, `observationText` TEXT, `audioPath` TEXT, `audioDurationMs` INTEGER, `audioUploaded` INTEGER NOT NULL, `transcription` TEXT, `appliesSepa` INTEGER NOT NULL, `followUp` INTEGER NOT NULL, `examsTaken` TEXT NOT NULL, `medicalIndication` TEXT, `screeningResult` TEXT, `surveyAnswers` TEXT NOT NULL, `consentStatus` TEXT NOT NULL, `consentSignerName` TEXT NOT NULL, `consentSignerRole` TEXT NOT NULL, `consentTemplateId` TEXT, `consentTemplateVersion` TEXT, `signaturePath` TEXT, `signatureUploaded` INTEGER NOT NULL, `consentDecidedAtMillis` INTEGER, `remoteSepa` TEXT, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `syncState` TEXT NOT NULL, `activityId` TEXT, `documentType` TEXT NOT NULL, `guardianRelationship` TEXT, `examResults` TEXT NOT NULL, `examResultOrigins` TEXT NOT NULL, `origin` TEXT NOT NULL, `registeredByName` TEXT, `updatedByName` TEXT, `sectionVersions` TEXT NOT NULL, `dirtySections` TEXT NOT NULL, `uploaded` INTEGER NOT NULL, `locks` TEXT NOT NULL, `findings` TEXT NOT NULL, `missingForSepa` TEXT NOT NULL, `syncError` TEXT, `conflict` TEXT, `surveyQuestionIds` TEXT NOT NULL, `groupTestPre` INTEGER, `groupTestPost` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "userId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "workdayId",
+            "columnName": "workdayId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "campaignId",
+            "columnName": "campaignId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "form",
+            "columnName": "form",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fullName",
+            "columnName": "fullName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dni",
+            "columnName": "dni",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sex",
+            "columnName": "sex",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "age",
+            "columnName": "age",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "weightKg",
+            "columnName": "weightKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "heightCm",
+            "columnName": "heightCm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "guardianName",
+            "columnName": "guardianName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "phone",
+            "columnName": "phone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extraContactName",
+            "columnName": "extraContactName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "extraPhone",
+            "columnName": "extraPhone",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "insurance",
+            "columnName": "insurance",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "testTaken",
+            "columnName": "testTaken",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "priorSymptoms",
+            "columnName": "priorSymptoms",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "observationText",
+            "columnName": "observationText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "audioPath",
+            "columnName": "audioPath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "audioDurationMs",
+            "columnName": "audioDurationMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "audioUploaded",
+            "columnName": "audioUploaded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transcription",
+            "columnName": "transcription",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "appliesSepa",
+            "columnName": "appliesSepa",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "followUp",
+            "columnName": "followUp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "examsTaken",
+            "columnName": "examsTaken",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "medicalIndication",
+            "columnName": "medicalIndication",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "screeningResult",
+            "columnName": "screeningResult",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "surveyAnswers",
+            "columnName": "surveyAnswers",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consentStatus",
+            "columnName": "consentStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consentSignerName",
+            "columnName": "consentSignerName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consentSignerRole",
+            "columnName": "consentSignerRole",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consentTemplateId",
+            "columnName": "consentTemplateId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "consentTemplateVersion",
+            "columnName": "consentTemplateVersion",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "signaturePath",
+            "columnName": "signaturePath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "signatureUploaded",
+            "columnName": "signatureUploaded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consentDecidedAtMillis",
+            "columnName": "consentDecidedAtMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "remoteSepa",
+            "columnName": "remoteSepa",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMillis",
+            "columnName": "updatedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "syncState",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activityId",
+            "columnName": "activityId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "documentType",
+            "columnName": "documentType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "guardianRelationship",
+            "columnName": "guardianRelationship",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "examResults",
+            "columnName": "examResults",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "examResultOrigins",
+            "columnName": "examResultOrigins",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "origin",
+            "columnName": "origin",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "registeredByName",
+            "columnName": "registeredByName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedByName",
+            "columnName": "updatedByName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sectionVersions",
+            "columnName": "sectionVersions",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dirtySections",
+            "columnName": "dirtySections",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uploaded",
+            "columnName": "uploaded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "locks",
+            "columnName": "locks",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "findings",
+            "columnName": "findings",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missingForSepa",
+            "columnName": "missingForSepa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncError",
+            "columnName": "syncError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "conflict",
+            "columnName": "conflict",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "surveyQuestionIds",
+            "columnName": "surveyQuestionIds",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupTestPre",
+            "columnName": "groupTestPre",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "groupTestPost",
+            "columnName": "groupTestPost",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_records_userId",
+            "unique": false,
+            "columnNames": [
+              "userId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_records_userId` ON `${TABLE_NAME}` (`userId`)"
+          },
+          {
+            "name": "index_records_workdayId",
+            "unique": false,
+            "columnNames": [
+              "workdayId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_records_workdayId` ON `${TABLE_NAME}` (`workdayId`)"
+          },
+          {
+            "name": "index_records_campaignId_dni",
+            "unique": false,
+            "columnNames": [
+              "campaignId",
+              "dni"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_records_campaignId_dni` ON `${TABLE_NAME}` (`campaignId`, `dni`)"
+          }
+        ]
+      },
+      {
+        "tableName": "consent_templates",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `version` TEXT NOT NULL, `role` TEXT NOT NULL, `legalText` TEXT NOT NULL, `plainText` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "version",
+            "columnName": "version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "legalText",
+            "columnName": "legalText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plainText",
+            "columnName": "plainText",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '85260164fd313c8af9bfcbb945c14124')"
+    ]
+  }
+}
