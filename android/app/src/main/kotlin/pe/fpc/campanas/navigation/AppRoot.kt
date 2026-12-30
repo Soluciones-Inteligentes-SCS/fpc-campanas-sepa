@@ -3,13 +3,18 @@ package pe.fpc.campanas.navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -18,67 +23,70 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import java.util.UUID
 import org.koin.compose.viewmodel.koinViewModel
 import pe.fpc.campanas.AppViewModel
 import pe.fpc.campanas.SessionUi
-import pe.fpc.campanas.core.designsystem.theme.CampanasTheme
 import pe.fpc.campanas.core.model.RecordSection
-import pe.fpc.campanas.core.navigation.AccountKey
+import pe.fpc.campanas.core.model.UserRole
 import pe.fpc.campanas.core.navigation.CampaignKey
-import pe.fpc.campanas.core.navigation.DaySummaryKey
 import pe.fpc.campanas.core.navigation.LoginKey
 import pe.fpc.campanas.core.navigation.MainKey
 import pe.fpc.campanas.core.navigation.ParticipantKey
 import pe.fpc.campanas.core.navigation.RegistrationKey
 import pe.fpc.campanas.core.navigation.SectionEditKey
-import pe.fpc.campanas.core.navigation.SyncKey
 import pe.fpc.campanas.core.navigation.TopLevelTab
+import pe.fpc.campanas.core.navigation.WelcomeKey
 import pe.fpc.campanas.feature.auth.login.LoginRoot
-import pe.fpc.campanas.feature.auth.pin.PinMode
-import pe.fpc.campanas.feature.auth.pin.PinRoot
-import pe.fpc.campanas.feature.campaigns.list.CampaignDetailRoot
-import pe.fpc.campanas.feature.campaigns.sync.AccountRoot
-import pe.fpc.campanas.feature.campaigns.sync.DaySummaryRoot
-import pe.fpc.campanas.feature.campaigns.sync.SyncRoot
+import pe.fpc.campanas.feature.auth.session.AccessEndedScreen
+import pe.fpc.campanas.feature.auth.session.WelcomeScreen
+import pe.fpc.campanas.feature.records.ParticipantNavigation
 import pe.fpc.campanas.feature.records.ParticipantRoot
+import pe.fpc.campanas.feature.records.ParticipantsRoot
 import pe.fpc.campanas.feature.registration.RegistrationArgs
 import pe.fpc.campanas.feature.registration.RegistrationRoot
+import pe.fpc.campanas.feature.registration.edit.GroupTestSheet
 import pe.fpc.campanas.feature.registration.edit.SectionEditArgs
 import pe.fpc.campanas.feature.registration.edit.SectionEditRoot
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
+import kotlin.time.Instant
 
 /**
- * Pila raíz. La sesión decide el destino: sin sesión, el ingreso con código de campaña;
- * con sesión, primero el PIN (crear o escribir) y luego la app con barra inferior (también
- * sin red, RF-03). El registro y el detalle van encima de la app,
- * sin barra inferior.
+ * Pila raíz. Sin sesión, el ingreso (correo y contraseña, luego el código de la campaña). Al
+ * ingresar, la bienvenida y después la app con barra inferior, también sin red. El registro, la
+ * ficha y sus partes van encima de la app, sin barra inferior.
  */
 @Composable
 fun AppRoot(viewModel: AppViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val session = state.session
 
-    if (session is SessionUi.Loading) {
-        // La sesión se lee de disco en milisegundos; mientras tanto, solo el fondo.
-        Box(Modifier.fillMaxSize().background(CampanasTheme.colors.background))
-        return
-    }
-    if (session is SessionUi.Locked) {
-        PinRoot(if (session.needsNewPin) PinMode.CREATE else PinMode.UNLOCK)
-        return
+    when (session) {
+        SessionUi.Loading -> {
+            Box(Modifier.fillMaxSize().background(Color.White))
+            return
+        }
+        is SessionUi.Ended -> {
+            AccessEndedScreen(longDate(session.endedAt), state.sync.pending + state.sync.problems, onLoginAgain = viewModel::loginAgain)
+            return
+        }
+        else -> Unit
     }
 
     val loggedIn = session is SessionUi.LoggedIn
     val backStack = rememberNavBackStack(if (loggedIn) MainKey else LoginKey)
     var tab by rememberSaveable { mutableStateOf(TopLevelTab.TODAY) }
 
-    // Al iniciar o cerrar sesión se reemplaza la pila completa (no se vuelve atrás al login).
+    // Al iniciar o cerrar sesión se reemplaza la pila completa (no se vuelve atrás al ingreso).
     LaunchedEffect(loggedIn) {
-        val root: NavKey = if (loggedIn) MainKey else LoginKey
-        if (backStack.firstOrNull() != root) {
-            backStack.resetTo(root)
-            tab = TopLevelTab.TODAY
+        val first = backStack.firstOrNull()
+        when {
+            loggedIn && first == LoginKey -> backStack.resetTo(WelcomeKey)
+            loggedIn && first != MainKey && first != WelcomeKey -> backStack.resetTo(MainKey)
+            !loggedIn && first != LoginKey -> backStack.resetTo(LoginKey)
         }
+        if (!loggedIn) tab = TopLevelTab.TODAY
     }
 
     fun back() {
@@ -98,33 +106,69 @@ fun AppRoot(viewModel: AppViewModel = koinViewModel()) {
         backStack.add(RegistrationKey(activityId, recordId, type, document, UUID.randomUUID().toString()))
     }
 
-    fun registerDocument(activityId: String, type: String, document: String) {
-        register(activityId, type = type, document = document)
+    fun section(recordId: String, section: RecordSection, showResult: Boolean = false, restart: Boolean = false) {
+        backStack.add(SectionEditKey(recordId, section.wire, showResult, restart))
+    }
+
+    val participantNav = object : ParticipantNavigation {
+        override fun back() = back()
+        override fun person(recordId: String) = register(activityId = "", recordId = recordId)
+        override fun section(recordId: String, section: RecordSection, showResult: Boolean, restart: Boolean) =
+            section(recordId, section, showResult, restart)
+        override fun open(recordId: String) = openRecord(recordId)
+        override fun register(activityId: String, type: String, document: String) = register(activityId, type = type, document = document)
+    }
+
+    // El gestor de contraseñas solo debe ofrecerse en el ingreso: en el registro confunde el
+    // documento y el nombre con un usuario y una contraseña.
+    val view = LocalView.current
+    val onLogin = backStack.lastOrNull() == LoginKey
+    DisposableEffect(view, onLogin) {
+        view.importantForAutofill = if (onLogin) View.IMPORTANT_FOR_AUTOFILL_AUTO else View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        onDispose { }
     }
 
     NavDisplay(
         backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
+        onBack = { back() },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
             entry<LoginKey> { LoginRoot() }
+            entry<WelcomeKey> {
+                val s = session as? SessionUi.LoggedIn
+                WelcomeScreen(
+                    firstName = s?.user?.name?.substringBefore(' ').orEmpty(),
+                    email = s?.user?.email.orEmpty(),
+                    role = when (s?.user?.role) {
+                        UserRole.COORDINATOR -> "Coordinador"
+                        UserRole.ADMINISTRATOR -> "Administrador"
+                        else -> "Promotor"
+                    },
+                    until = s?.accessUntil?.let(::longDate),
+                    onStart = { backStack.resetTo(MainKey) },
+                )
+            }
             entry<MainKey> {
-                val user = (session as? SessionUi.LoggedIn)?.user
-                if (user != null) {
-                    MainScreen(
-                        user = user,
-                        state = state,
-                        tab = tab,
-                        onTabChange = { tab = it },
-                        onStartRegistration = { activity, draft -> register(activity, draft) },
-                        onRegister = ::registerDocument,
-                        onOpenRecord = ::openRecord,
-                        onNavigate = { backStack.add(it) },
-                    )
-                }
+                MainScreen(
+                    tab = tab,
+                    onTabChange = { tab = it },
+                    onStartRegistration = { activity, draft -> register(activity, draft) },
+                    onRegister = { activity, type, document -> register(activity, type = type, document = document) },
+                    onOpenRecord = ::openRecord,
+                    onOpenCampaign = { backStack.add(CampaignKey(it)) },
+                )
+            }
+            entry<CampaignKey> { key ->
+                ParticipantsRoot(
+                    onOpenRecord = ::openRecord,
+                    onRegister = { activity, type, document -> register(activity, type = type, document = document) },
+                    campaignId = key.campaignId,
+                    onBack = ::back,
+                    modifier = Modifier.background(Color.White).systemBarsPadding(),
+                )
             }
             entry<RegistrationKey> { key ->
                 RegistrationRoot(
@@ -133,27 +177,21 @@ fun AppRoot(viewModel: AppViewModel = koinViewModel()) {
                     onExit = ::back,
                     onOpenRecord = { back(); openRecord(it) },
                     onRegisterAnother = { back(); register(it) },
+                    onOpenSection = { id, s -> section(id, s) },
                 )
             }
             entry<ParticipantKey> { key ->
-                ParticipantRoot(
-                    recordId = key.recordId,
-                    onBack = ::back,
-                    onEdit = { id, section -> backStack.add(SectionEditKey(id, section)) },
-                    onOpen = ::openRecord,
-                    onRegister = ::registerDocument,
-                )
+                ParticipantRoot(key.recordId, participantNav, groupTestSheet = { id, dismiss -> GroupTestSheet(id, dismiss) })
             }
             entry<SectionEditKey> { key ->
                 val section = requireNotNull(RecordSection.fromWire(key.section))
-                SectionEditRoot(SectionEditArgs(key.recordId, section), onClose = ::back, onSaved = ::back)
+                SectionEditRoot(
+                    SectionEditArgs(key.recordId, section, key.showResult, key.restart),
+                    onClose = ::back,
+                    onSaved = ::back,
+                    onOpenConsent = { back(); section(key.recordId, RecordSection.CONSENT) },
+                )
             }
-            entry<CampaignKey> { key ->
-                CampaignDetailRoot(key.campaignId, onBack = ::back, onStartRegistration = { register(it) })
-            }
-            entry<SyncKey> { SyncRoot(onBack = ::back, onOpenRecord = ::openRecord) }
-            entry<DaySummaryKey> { DaySummaryRoot(onBack = ::back, onOpenRecord = ::openRecord) }
-            entry<AccountKey> { AccountRoot(onBack = ::back) }
         },
     )
 }
@@ -162,3 +200,7 @@ private fun NavBackStack<NavKey>.resetTo(root: NavKey) {
     clear()
     add(root)
 }
+
+private fun longDate(instant: Instant): String =
+    java.time.Instant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(java.time.ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-PE")))

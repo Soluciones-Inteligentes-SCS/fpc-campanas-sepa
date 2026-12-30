@@ -37,7 +37,7 @@ internal class MockBackend {
             form = record.form, documentType = record.documentType, dni = record.dni, fullName = record.fullName,
             phone = record.phone, sex = record.sex, age = record.age, weightKg = record.weightKg,
             heightCm = record.heightCm, insurance = record.insurance, guardianName = record.guardianName,
-            guardianRelationship = record.guardianRelationship, extraContactName = record.extraContactName,
+            guardianRelationship = record.guardianRelationship, extraContactName = record.extraContactName, extraContactRelation = record.extraContactRelation,
             extraPhone = record.extraPhone, testTaken = record.testTaken, examsTaken = record.examsTaken,
             examResults = results, examResultOrigins = results.mapValues { "FIELD" },
             surveyAnswers = record.surveyAnswers, observationText = record.observationText,
@@ -73,6 +73,6 @@ internal class MockBackend {
         .map { (exam, result) -> FindingDto(examId = exam, result = result, stage = "IN_REVIEW") }
 
     private companion object {
-        val SECTIONS = listOf("document", "identity", "contact", "companion", "consent", "exams", "survey", "observation")
+        val SECTIONS = listOf("document", "identity", "contact", "companion", "consent", "exams", "survey", "observation", "groupTest")
     }
 }

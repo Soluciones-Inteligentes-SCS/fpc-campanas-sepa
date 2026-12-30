@@ -11,6 +11,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -40,9 +41,18 @@ import pe.fpc.campanas.feature.registration.form.consentText
 import pe.fpc.campanas.feature.registration.form.formContext
 import kotlin.time.Clock
 
-data class SectionEditArgs(val recordId: String, val section: RecordSection)
+/**
+ * [showResult]: la encuesta abre en su nota. [restart]: la encuesta empieza de nuevo (se borran
+ * sus respuestas al guardar).
+ */
+data class SectionEditArgs(
+    val recordId: String,
+    val section: RecordSection,
+    val showResult: Boolean = false,
+    val restart: Boolean = false,
+)
 
-enum class EditSheet { DISCARD, REFUSE }
+enum class EditSheet { DISCARD, REFUSE, NO_TESTS, INDICATION }
 
 @Immutable
 data class SectionEditState(
@@ -72,6 +82,14 @@ data class SectionEditState(
     val signerName: String = "",
     val audio: AudioUi = AudioUi(),
     val sheet: EditSheet? = null,
+    /** Encuesta: se muestra la nota (solo para el promotor). */
+    val showResult: Boolean = false,
+    /** Pruebas: falta el consentimiento firmado. */
+    val consentBlocked: Boolean = false,
+    /** Estado del consentimiento ya guardado. */
+    val savedConsent: Consent = Consent(),
+    /** Lugar de la actividad, para los textos. */
+    val activityLabel: String = "",
 )
 
 sealed interface SectionEditAction {
@@ -88,6 +106,14 @@ sealed interface SectionEditAction {
     data class OnPermissionResult(val granted: Boolean) : SectionEditAction
     data object OnPlayAudio : SectionEditAction
     data object OnDeleteAudio : SectionEditAction
+    data object OnNoTests : SectionEditAction
+    data object OnAskNoTests : SectionEditAction
+    data object OnOpenIndication : SectionEditAction
+    data object OnToggleFollowUp : SectionEditAction
+    /** Encuesta: guarda y muestra la nota. */
+    data object OnFinishSurvey : SectionEditAction
+    data object OnRestartSurvey : SectionEditAction
+    data object OnDone : SectionEditAction
 }
 
 sealed interface SectionEditEvent {
@@ -151,12 +177,20 @@ class SectionEditViewModel(
         if (extra.isNotEmpty()) context = context.copy(exams = (context.exams + extra).toImmutableList())
         if (record.examResults.isNotEmpty()) context = context.copy(acceptsResults = true)
 
+        if (args.restart && args.section == RecordSection.SURVEY) {
+            form.update { it.copy(answers = kotlinx.collections.immutable.persistentMapOf()) }
+        }
+        val requiresConsent = ctx?.activity?.requiresConsent ?: true
         val minor = record.isMinor
         val guardian = record.guardianName.orEmpty()
         val templates = campaignRepository.consentTemplates.first()
         _state.update {
             it.copy(
                 loading = false,
+                showResult = args.showResult,
+                consentBlocked = requiresConsent && record.consent.status != ConsentStatus.SIGNED,
+                savedConsent = record.consent,
+                activityLabel = ctx?.activity?.let { "Día ${it.day}, ${it.healthFacility?.takeIf { f -> f.isNotBlank() } ?: it.place}" }.orEmpty(),
                 name = record.fullName,
                 context = context,
                 minor = minor,
@@ -182,6 +216,13 @@ class SectionEditViewModel(
                     )
                 }
             }
+            .launchIn(viewModelScope)
+        // Al corregir un puntaje se quita su aviso: no debe quedarse rojo un 12 válido.
+        snapshotFlow { form.fields.groupPre.text.toString() }.drop(1)
+            .onEach { _state.update { it.copy(groupPreError = false) } }
+            .launchIn(viewModelScope)
+        snapshotFlow { form.fields.groupPost.text.toString() }.drop(1)
+            .onEach { _state.update { it.copy(groupPostError = false) } }
             .launchIn(viewModelScope)
     }
 
@@ -231,6 +272,22 @@ class SectionEditViewModel(
             }
             SectionEditAction.OnPlayAudio -> form.choices.value.audio?.let(audio::play)
             SectionEditAction.OnDeleteAudio -> form.update { it.copy(audio = null) }
+            SectionEditAction.OnNoTests -> {
+                form.update { it.copy(exams = kotlinx.collections.immutable.persistentSetOf(), results = kotlinx.collections.immutable.persistentMapOf(), testTaken = false) }
+                _state.update { it.copy(sheet = null) }
+                persist()
+            }
+            SectionEditAction.OnAskNoTests -> _state.update { it.copy(sheet = EditSheet.NO_TESTS) }
+            SectionEditAction.OnOpenIndication -> _state.update { it.copy(sheet = EditSheet.INDICATION) }
+            SectionEditAction.OnToggleFollowUp -> form.update { it.copy(followUp = !it.followUp) }
+            SectionEditAction.OnFinishSurvey -> {
+                if (_state.value.changed) persist() else _state.update { it.copy(showResult = true) }
+            }
+            SectionEditAction.OnRestartSurvey -> {
+                form.update { it.copy(answers = kotlinx.collections.immutable.persistentMapOf()) }
+                _state.update { it.copy(showResult = false) }
+            }
+            SectionEditAction.OnDone -> close()
         }
     }
 
@@ -293,8 +350,14 @@ class SectionEditViewModel(
                 recordRepository.deleteFile(oldSignature)
             }
             syncRepository.requestPush()
-            _state.update { it.copy(saving = false) }
-            _events.send(SectionEditEvent.Saved)
+            if (saved != null) original = saved
+            if (args.section == RecordSection.SURVEY) {
+                // La nota se ve al terminar; «Listo» cierra.
+                _state.update { it.copy(saving = false, showResult = true, changed = false) }
+            } else {
+                _state.update { it.copy(saving = false) }
+                _events.send(SectionEditEvent.Saved)
+            }
         }
     }
 

@@ -212,7 +212,7 @@ fun BeneficiaryRecord.missing(activity: Activity?, surveyQuestionIds: List<Strin
     if (fullName.isBlank()) add(MissingItem.NAME)
     if (sex == null) add(MissingItem.SEX)
     if (form != Form.CHILD && age == null) add(MissingItem.AGE)
-    if (!isValidPhone(phone)) add(MissingItem.PHONE)
+    if (!hasContact) add(MissingItem.PHONE)
     if (form != Form.AWARENESS && insurance == null) add(MissingItem.INSURANCE)
     if (isMinor && guardianName.isNullOrBlank()) add(MissingItem.COMPANION)
     val needsConsent = activity?.requiresConsent ?: (form != Form.AWARENESS)
@@ -220,6 +220,20 @@ fun BeneficiaryRecord.missing(activity: Activity?, surveyQuestionIds: List<Strin
     if (activity?.acceptsResults == true && pendingResults.isNotEmpty()) add(MissingItem.RESULTS)
     if (surveyQuestionIds.any { surveyAnswers[it].isNullOrEmpty() }) add(MissingItem.SURVEY)
 }
+
+/**
+ * Relación del contacto cuando no hay celular propio ni acompañante con uno: el centro de salud
+ * de la campaña se comunica con la persona (se guarda como contacto secundario sin celular).
+ */
+const val HEALTH_CENTER_RELATION = "Centro de salud"
+
+/** Se la contacta por el centro de salud de la campaña. */
+val BeneficiaryRecord.contactByHealthCenter: Boolean
+    get() = extraContactRelation == HEALTH_CENTER_RELATION && !isValidPhone(phone)
+
+/** Tiene a quién llamar: su celular, el de un acompañante o el centro de salud. */
+val BeneficiaryRecord.hasContact: Boolean
+    get() = isValidPhone(phone) || isValidPhone(extraPhone) || contactByHealthCenter
 
 private val PhoneRegex = Regex("^9\\d{8}$")
 

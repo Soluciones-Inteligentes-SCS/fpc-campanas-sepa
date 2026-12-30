@@ -1,5 +1,7 @@
 package pe.fpc.campanas.feature.registration.form
 
+import pe.fpc.campanas.core.model.isFinding
+
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Immutable
@@ -55,10 +57,12 @@ class FormFields {
     /** Test grupal impreso: puntaje antes y después de la charla. */
     val groupPre = TextFieldState()
     val groupPost = TextFieldState()
+    /** Indicación del personal de salud tras las pruebas. */
+    val indication = TextFieldState()
 
     internal val all = listOf(
         document, fullName, age, phone, guardianName, extraContactName, extraPhone, weight, height, observation, transcription,
-        groupPre, groupPost,
+        groupPre, groupPost, indication,
     )
 }
 
@@ -75,6 +79,8 @@ data class FormChoices(
     /** Solo las pruebas con resultado; las demás quedan pendientes. */
     val results: ImmutableMap<String, ScreeningResult> = persistentMapOf(),
     val testTaken: Boolean? = null,
+    /** La sede la llamará para continuar (se marca solo si hay hallazgo). */
+    val followUp: Boolean = false,
     val answers: ImmutableMap<String, ImmutableList<String>> = persistentMapOf(),
     /** Preguntas que le tocaron en el sorteo (vacío = todas). */
     val surveyQuestionIds: ImmutableList<String> = persistentListOf(),
@@ -257,6 +263,7 @@ class RecordForm {
             transcription.setTextAndPlaceCursorAtEnd(record.transcription.orEmpty())
             groupPre.setTextAndPlaceCursorAtEnd(record.groupTest?.pre?.toString().orEmpty())
             groupPost.setTextAndPlaceCursorAtEnd(record.groupTest?.post?.toString().orEmpty())
+            indication.setTextAndPlaceCursorAtEnd(record.medicalIndication.orEmpty())
         }
         _choices.value = FormChoices(
             documentType = record.documentType,
@@ -267,6 +274,7 @@ class RecordForm {
             exams = record.examsTaken.toImmutableSet(),
             results = record.examResults.toImmutableMap(),
             testTaken = record.testTaken,
+            followUp = record.followUp,
             answers = record.surveyAnswers.mapValues { it.value.toImmutableList() }.toImmutableMap(),
             surveyQuestionIds = record.surveyQuestionIds.toImmutableList(),
             consent = record.consent,
@@ -402,6 +410,8 @@ class RecordForm {
                 examsTaken = c.exams.toList(),
                 examResults = c.results.filterKeys { it in c.exams },
                 testTaken = if (c.exams.isNotEmpty()) true else c.testTaken,
+                medicalIndication = f.indication.text.toString().trim().ifBlank { null },
+                followUp = c.followUp || c.results.filterKeys { it in c.exams }.values.any { it.isFinding },
             )
             RecordSection.SURVEY -> base.copy(
                 surveyAnswers = c.answers.mapValues { it.value.toList() },

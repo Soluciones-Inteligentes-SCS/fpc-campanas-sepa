@@ -6,6 +6,6 @@ import pe.fpc.campanas.feature.records.ParticipantViewModel
 import pe.fpc.campanas.feature.records.ParticipantsViewModel
 
 val recordsModule = module {
-    viewModel { ParticipantsViewModel(get(), get(), get(), get(), get()) }
+    viewModel { params -> ParticipantsViewModel(params.getOrNull(), get(), get(), get(), get()) }
     viewModel { params -> ParticipantViewModel(params.get(), get(), get(), get(), get()) }
 }

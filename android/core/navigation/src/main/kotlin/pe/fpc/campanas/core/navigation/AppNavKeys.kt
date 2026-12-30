@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object LoginKey : NavKey
 
-/** App con barra inferior (Hoy, Campañas, Participantes, Seguimiento). */
+/** App con barra inferior (Inicio, Campañas, Participantes, Más). */
 @Serializable
 data object MainKey : NavKey
 
@@ -30,26 +30,26 @@ data class RegistrationKey(
 @Serializable
 data class ParticipantKey(val recordId: String) : NavKey
 
-/** Corregir una sección de la ficha (M-32). [section] es su nombre en el contrato. */
+/** Bienvenida tras ingresar (pantalla 37): una sola vez, antes de la app. */
 @Serializable
-data class SectionEditKey(val recordId: String, val section: String) : NavKey
+data object WelcomeKey : NavKey
 
-/** Detalle de una campaña con sus actividades (M-21). */
+/**
+ * Una parte de la ficha (consentimiento, encuesta, pruebas, observación). [section] es su
+ * nombre en el contrato. [showResult] abre la nota de la encuesta; [restart] la vuelve a tomar.
+ */
+@Serializable
+data class SectionEditKey(
+    val recordId: String,
+    val section: String,
+    val showResult: Boolean = false,
+    val restart: Boolean = false,
+) : NavKey
+
+/** Participantes de una campaña (se entra desde Campañas). */
 @Serializable
 data class CampaignKey(val campaignId: String) : NavKey
 
-/** Envíos (M-60). */
-@Serializable
-data object SyncKey : NavKey
-
-/** Resumen del día (M-13). */
-@Serializable
-data object DaySummaryKey : NavKey
-
-/** Cuenta y «Listo para salir» (M-70, M-71). */
-@Serializable
-data object AccountKey : NavKey
-
 /** Pestañas de la barra inferior. */
 @Serializable
-enum class TopLevelTab { TODAY, CAMPAIGNS, PARTICIPANTS, FOLLOW_UP }
+enum class TopLevelTab { TODAY, CAMPAIGNS, PARTICIPANTS, MORE }

@@ -16,7 +16,7 @@ android {
         debug {
             if (providers.gradleProperty("campanasDemo").orNull == "true") {
                 applicationIdSuffix = ".demo"
-                manifestPlaceholders["appLabel"] = "Campañas Demo"
+                manifestPlaceholders["appLabel"] = "Campañas"
             } else if (providers.gradleProperty("campanasLiveTest").orNull == "true") {
                 applicationIdSuffix = ".livecheck"
                 manifestPlaceholders["appLabel"] = "Campañas Dokploy"

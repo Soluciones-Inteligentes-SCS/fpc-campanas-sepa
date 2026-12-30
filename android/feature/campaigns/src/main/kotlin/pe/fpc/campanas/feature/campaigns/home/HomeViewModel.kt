@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -23,80 +22,108 @@ import pe.fpc.campanas.core.data.repository.CampaignRepository
 import pe.fpc.campanas.core.data.repository.RecordRepository
 import pe.fpc.campanas.core.data.repository.SyncRepository
 import pe.fpc.campanas.core.data.repository.WorkContextRepository
+import pe.fpc.campanas.core.data.time.TrustedClock
+import pe.fpc.campanas.core.model.Campaign
 import pe.fpc.campanas.core.model.RecordStatus
-import pe.fpc.campanas.core.model.WorkContext
-import pe.fpc.campanas.core.model.activitiesBetween
-import pe.fpc.campanas.core.model.findActivity
-import pe.fpc.campanas.core.model.missing
+import pe.fpc.campanas.core.model.activitiesOn
 import pe.fpc.campanas.core.ui.UiText
 import pe.fpc.campanas.core.ui.toUiText
-import pe.fpc.campanas.feature.campaigns.R
 import pe.fpc.campanas.feature.campaigns.activityLabel
-import pe.fpc.campanas.feature.campaigns.dateRange
 import pe.fpc.campanas.feature.campaigns.localDate
 import pe.fpc.campanas.feature.campaigns.plusDays
-import pe.fpc.campanas.feature.campaigns.shortDay
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Instant
+
+private val Spanish = Locale.forLanguageTag("es-PE")
 
 @Immutable
 data class ActivityOptionUi(
-    val activityId: String,
-    val campaign: String,
-    /** «Día 2 · Huancané» */
+    val id: String,
+    /** «Día 2 · C.S. Caja de Agua» */
     val label: String,
-    val facility: String?,
-    /** «PAP, IVAA · encuesta · firma» */
-    val includes: String,
-    val dates: String,
-    val selected: Boolean,
+    /** «Hoy, Día 2 de 5» */
+    val detail: String,
 )
 
 @Immutable
-data class DraftUi(val recordId: String, val activityId: String, val name: String, val updatedAt: Instant)
+data class CampaignMiniUi(
+    val id: String,
+    val name: String,
+    val where: String,
+    /** «Hoy: Día 2 · C.S. Caja de Agua» o «Sin actividad hoy · próxima: lun 5 ene» */
+    val line: String,
+    val today: ImmutableList<ActivityOptionUi>,
+    val nextDate: String?,
+    val active: Boolean,
+    /** «Consentimiento · PAP · Encuesta» */
+    val includes: ImmutableList<String>,
+)
+
+@Immutable
+data class UpcomingUi(val id: String, val name: String, val where: String, val day: String, val month: String)
+
+@Immutable
+data class ActiveUi(
+    val activityId: String,
+    val campaignId: String,
+    val campaign: String,
+    val activity: String,
+    val today: Int,
+    val mine: Int,
+    val outOfDate: Boolean,
+)
+
+@Immutable
+data class DraftUi(val recordId: String, val activityId: String, val name: String)
 
 @Immutable
 data class HomeState(
     val loading: Boolean = true,
+    val firstName: String = "",
+    /** «Martes 30 de diciembre» */
+    val date: String = "",
+    val online: Boolean = true,
+    val pending: Int = 0,
+    val problems: Int = 0,
+    val sending: Boolean = false,
+    /** «hoy, 7:58» */
+    val lastSync: String? = null,
     /** Nunca se descargaron campañas: es la única vez que se pide red para registrar. */
     val neverSynced: Boolean = false,
-    val syncing: Boolean = false,
-    val contextTitle: String? = null,
-    val contextDetail: String? = null,
-    val contextOutOfDate: Boolean = false,
-    val needsChoice: Boolean = false,
-    /** Sin actividades hoy: la próxima, si hay. */
-    val nextActivity: String? = null,
-    val todayCount: Int = 0,
-    val todayFindings: Int = 0,
+    val downloading: Boolean = false,
+    val active: ActiveUi? = null,
+    val campaigns: ImmutableList<CampaignMiniUi> = persistentListOf(),
+    val upcoming: ImmutableList<UpcomingUi> = persistentListOf(),
     val drafts: ImmutableList<DraftUi> = persistentListOf(),
-    /** Fichas propias de hoy a las que les falta algo. */
-    val missingIds: ImmutableList<String> = persistentListOf(),
-    val showPicker: Boolean = false,
-    val todayOptions: ImmutableList<ActivityOptionUi> = persistentListOf(),
-    val otherOptions: ImmutableList<ActivityOptionUi> = persistentListOf(),
+    /** Hoja «Activar campaña». */
+    val sheet: CampaignMiniUi? = null,
+    val chosen: String? = null,
     val message: UiText? = null,
 )
 
 sealed interface HomeAction {
-    data object OnRegister : HomeAction
-    data object OnOpenPicker : HomeAction
-    data object OnClosePicker : HomeAction
+    data class OnOpenActivate(val campaignId: String) : HomeAction
     data class OnChoose(val activityId: String) : HomeAction
-    data class OnResumeDraft(val draft: DraftUi) : HomeAction
-    data object OnOpenMissing : HomeAction
+    data object OnActivateAndRegister : HomeAction
+    data object OnActivateOnly : HomeAction
+    data object OnCloseSheet : HomeAction
+    data object OnRegister : HomeAction
+    data object OnSendNow : HomeAction
     data object OnDownload : HomeAction
+    data class OnResumeDraft(val draft: DraftUi) : HomeAction
     data object OnMessageShown : HomeAction
 }
 
 sealed interface HomeEvent {
     data class StartRegistration(val activityId: String, val recordId: String? = null) : HomeEvent
-    data class OpenRecord(val recordId: String) : HomeEvent
-    data object OpenParticipants : HomeEvent
 }
 
 /**
- * Hoy (M-10): registrar a la siguiente persona. El contexto (campaña y actividad) se elige una
- * vez al día; no hay jornada que abrir ni cerrar (FM-11).
+ * Inicio (pantallas 40 a 42): estado de conexión y envíos, la campaña activa y las campañas
+ * activas y próximas. Activar una campaña es elegir en qué actividad se registra hoy; queda
+ * activa todo el día en el teléfono, también sin señal.
  */
 class HomeViewModel(
     campaignRepository: CampaignRepository,
@@ -107,127 +134,198 @@ class HomeViewModel(
     private val connectivity: ConnectivityObserver,
 ) : ViewModel() {
 
-    private val ui = MutableStateFlow(Ui())
+    private data class Ui(
+        val sheet: String? = null,
+        val chosen: String? = null,
+        val downloading: Boolean = false,
+        val sending: Boolean = false,
+        val message: UiText? = null,
+    )
 
-    private data class Ui(val showPicker: Boolean = false, val syncing: Boolean = false, val message: UiText? = null)
+    private val ui = MutableStateFlow(Ui())
 
     private val _events = Channel<HomeEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
     val state: StateFlow<HomeState> = combine(
-        combine(
-            campaignRepository.campaigns,
-            campaignRepository.surveys,
-            campaignRepository.lastSyncAt,
-            campaignRepository.cancerTypes,
-        ) { c, s, l, t -> Catalog(c, s, l, t.flatMap { it.exams }.associate { it.id to it.name }) },
-        recordRepository.records,
-        authRepository.currentUser,
+        combine(campaignRepository.campaigns, campaignRepository.lastSyncAt, campaignRepository.cancerTypes) { c, l, t ->
+            Triple(c, l, t.flatMap { it.exams }.associate { it.id to it.name })
+        },
+        combine(recordRepository.records, authRepository.currentUser) { r, u -> r to u },
         workContext.state,
+        syncRepository.status,
         ui,
-    ) { (campaigns, surveys, lastSync, examNames), records, user, context, ui ->
+    ) { (campaigns, lastCatalog, examNames), (records, user), context, sync, ui ->
         val today = context.today
+        val now = TrustedClock.now()
         val selected = context.selected
-        val own = records.filter { it.userId == user?.id }
-        val todays = own.filter { it.status == RecordStatus.SAVED && localDate(it.createdAt) == today }
-        val missing = todays.filter { r ->
-            val activity = campaigns.findActivity(r.activityId)?.activity
-            val questions = surveys.filter { activity != null && it.id in activity.surveyIds }.flatMap { s -> s.questions.map { it.id } }
-            r.missing(activity, questions).isNotEmpty()
+        val saved = records.filter { it.status == RecordStatus.SAVED }
+        val (upcoming, current) = campaigns.partition { c ->
+            val start = c.startDate ?: c.activities.minOfOrNull { it.startDate }
+            start != null && !start.startsWith("0000") && start > today
         }
-        val options = campaigns.activitiesBetween(plusDays(today, -7), plusDays(today, 7))
-        fun WorkContext.toOption() = ActivityOptionUi(
-            activityId = activity.id,
-            campaign = campaign.name,
-            label = activityLabel(activity),
-            facility = activity.healthFacility,
-            includes = includes(this, examNames),
-            dates = dateRange(activity.startDate, activity.endDate),
-            selected = selected?.activity?.id == activity.id,
-        )
-        val next = campaigns.activitiesBetween(plusDays(today, 1), plusDays(today, 60)).firstOrNull()
+        val minis = current.filter { it.isOpenAt(now) }.map { c -> c.toMini(today, selected?.activity?.id, examNames) }
+        val active = selected?.let { s ->
+            val here = saved.filter { it.activityId == s.activity.id && localDate(it.createdAt) == today }
+            ActiveUi(
+                activityId = s.activity.id,
+                campaignId = s.campaign.id,
+                campaign = s.campaign.name,
+                activity = listOfNotNull(activityLabel(s.activity).substringBefore(" · "), s.activity.healthFacility ?: s.activity.place).joinToString(" · "),
+                today = here.size,
+                mine = here.count { it.userId == user?.id },
+                outOfDate = context.outOfDate,
+            )
+        }
+        val lastSync = listOfNotNull(sync.lastPushAt, sync.lastCatalogAt, lastCatalog).maxOrNull()
         HomeState(
             loading = false,
-            neverSynced = lastSync == null && campaigns.isEmpty(),
-            syncing = ui.syncing,
-            contextTitle = selected?.campaign?.name,
-            contextDetail = selected?.let { listOfNotNull(activityLabel(it.activity), it.activity.healthFacility).joinToString(" · ") },
-            contextOutOfDate = context.outOfDate,
-            needsChoice = context.needsChoice,
-            nextActivity = next?.let { "${activityLabel(it.activity)}, ${shortDay(it.activity.startDate)}" },
-            todayCount = todays.size,
-            todayFindings = todays.count { it.hasFinding },
-            drafts = own.filter { it.status == RecordStatus.DRAFT && (it.dni.isNotBlank() || it.fullName.isNotBlank()) }
+            firstName = user?.name?.substringBefore(' ').orEmpty(),
+            date = LocalDate.parse(today).format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Spanish)).replaceFirstChar { it.uppercase() },
+            online = sync.online,
+            pending = sync.pending,
+            problems = sync.problems,
+            sending = ui.sending || sync.syncing,
+            lastSync = lastSync?.let { relative(it, today) },
+            neverSynced = lastCatalog == null && campaigns.isEmpty(),
+            downloading = ui.downloading,
+            active = active,
+            campaigns = minis.toImmutableList(),
+            upcoming = upcoming.sortedBy { it.startDate }.map { c ->
+                val start = LocalDate.parse(c.startDate ?: c.activities.minOf { it.startDate })
+                UpcomingUi(
+                    c.id,
+                    c.name,
+                    listOfNotNull(c.territory.district.ifBlank { null }, dateRangeLong(c)).joinToString(" · "),
+                    start.dayOfMonth.toString(),
+                    start.format(DateTimeFormatter.ofPattern("MMM", Spanish)).uppercase().take(3),
+                )
+            }.toImmutableList(),
+            drafts = records.filter { it.userId == user?.id && it.status == RecordStatus.DRAFT && (it.dni.isNotBlank() || it.fullName.isNotBlank()) }
                 .sortedByDescending { it.updatedAt }
-                .map { DraftUi(it.id, it.activityId.orEmpty(), it.fullName.ifBlank { it.documentLabel.orEmpty() }, it.updatedAt) }
+                .map { DraftUi(it.id, it.activityId.orEmpty(), it.fullName.ifBlank { it.documentLabel.orEmpty() }) }
                 .toImmutableList(),
-            missingIds = missing.map { it.id }.toImmutableList(),
-            showPicker = ui.showPicker,
-            todayOptions = context.todayOptions.map { it.toOption() }.toImmutableList(),
-            otherOptions = options.filter { o -> context.todayOptions.none { it.activity.id == o.activity.id } }
-                .map { it.toOption() }.toImmutableList(),
+            sheet = ui.sheet?.let { id -> minis.firstOrNull { it.id == id } },
+            chosen = ui.chosen,
             message = ui.message,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
+    private fun Campaign.toMini(today: String, selected: String?, examNames: Map<String, String>): CampaignMiniUi {
+        val todays = listOf(this).activitiesOn(today).map { it.activity }
+        val next = activities.filter { it.registersParticipants && it.startDate > today }.minByOrNull { it.startDate }
+        val first = todays.firstOrNull()
+        val includes = buildList {
+            val a = todays.firstOrNull() ?: activities.firstOrNull()
+            if (a != null) {
+                if (a.requiresConsent) add("Consentimiento")
+                a.examIds.forEach { add(examNames[it] ?: it) }
+                if (a.surveyIds.isNotEmpty()) add("Encuesta")
+            }
+            if (groupTestMax != null) add("Test grupal")
+        }
+        return CampaignMiniUi(
+            id = id,
+            name = name,
+            where = listOf(territory.district, territory.region).filter { it.isNotBlank() }.joinToString(", "),
+            line = when {
+                todays.size > 1 -> "Hoy: ${todays.size} actividades"
+                first != null -> "Hoy: ${activityLabel(first)}"
+                next != null -> "Sin actividad hoy · próxima: ${shortWeekday(next.startDate)}"
+                else -> "Sin actividades próximas"
+            },
+            today = todays.map { a ->
+                ActivityOptionUi(a.id, listOfNotNull("Día ${a.day}", a.healthFacility ?: a.place).joinToString(" · "), listOfNotNull("Hoy", a.place.takeIf { a.healthFacility != null }).joinToString(", "))
+            }.toImmutableList(),
+            nextDate = next?.let { longDay(it.startDate) },
+            active = todays.any { it.id == selected },
+            includes = includes.distinct().toImmutableList(),
+        )
+    }
+
     fun onAction(action: HomeAction) {
         when (action) {
-            HomeAction.OnRegister -> viewModelScope.launch {
-                val id = state.value.let { s -> if (s.contextTitle == null) null else currentActivityId() }
-                if (id == null) ui.update { it.copy(showPicker = true) } else _events.send(HomeEvent.StartRegistration(id))
+            is HomeAction.OnOpenActivate -> {
+                val mini = state.value.campaigns.firstOrNull { it.id == action.campaignId }
+                val preselect = state.value.active?.activityId?.takeIf { id -> mini?.today?.any { it.id == id } == true }
+                    ?: mini?.today?.singleOrNull()?.id
+                ui.update { it.copy(sheet = action.campaignId, chosen = preselect) }
             }
-            HomeAction.OnOpenPicker -> ui.update { it.copy(showPicker = true) }
-            HomeAction.OnClosePicker -> ui.update { it.copy(showPicker = false) }
-            is HomeAction.OnChoose -> viewModelScope.launch {
-                workContext.choose(action.activityId)
-                ui.update { it.copy(showPicker = false) }
-            }
-            is HomeAction.OnResumeDraft -> viewModelScope.launch {
-                _events.send(HomeEvent.StartRegistration(action.draft.activityId, action.draft.recordId))
-            }
-            HomeAction.OnOpenMissing -> viewModelScope.launch {
-                val ids = state.value.missingIds
-                _events.send(if (ids.size == 1) HomeEvent.OpenRecord(ids.first()) else HomeEvent.OpenParticipants)
-            }
+            is HomeAction.OnChoose -> ui.update { it.copy(chosen = action.activityId) }
+            HomeAction.OnActivateAndRegister -> activate(register = true)
+            HomeAction.OnActivateOnly -> activate(register = false)
+            HomeAction.OnCloseSheet -> ui.update { it.copy(sheet = null) }
+            HomeAction.OnRegister -> state.value.active?.let { send(HomeEvent.StartRegistration(it.activityId)) }
+            HomeAction.OnSendNow -> sendNow()
             HomeAction.OnDownload -> download()
+            is HomeAction.OnResumeDraft -> send(HomeEvent.StartRegistration(action.draft.activityId, action.draft.recordId))
             HomeAction.OnMessageShown -> ui.update { it.copy(message = null) }
         }
     }
 
-    private suspend fun currentActivityId(): String? = workContext.state.first().selected?.activity?.id
+    private fun activate(register: Boolean) {
+        val id = ui.value.chosen ?: return
+        viewModelScope.launch {
+            workContext.choose(id)
+            ui.update { it.copy(sheet = null) }
+            if (register) _events.send(HomeEvent.StartRegistration(id))
+        }
+    }
+
+    private fun sendNow() {
+        if (ui.value.sending) return
+        viewModelScope.launch {
+            ui.update { it.copy(sending = true) }
+            val result = syncRepository.pushPending()
+            ui.update { it.copy(sending = false, message = (result as? Result.Failure)?.error?.toUiText()) }
+        }
+    }
 
     private fun download() {
-        if (ui.value.syncing) return
+        if (ui.value.downloading) return
         if (!connectivity.isOnlineNow()) {
-            ui.update { it.copy(message = UiText.Resource(R.string.home_need_internet)) }
+            ui.update { it.copy(message = UiText.Dynamic("Necesitas conexión para descargar las campañas.")) }
             return
         }
         viewModelScope.launch {
-            ui.update { it.copy(syncing = true) }
+            ui.update { it.copy(downloading = true) }
             val result = syncRepository.syncAll()
-            ui.update {
-                it.copy(
-                    syncing = false,
-                    message = if (result is Result.Failure) result.error.toUiText() else UiText.Resource(R.string.home_downloaded),
-                )
-            }
+            ui.update { it.copy(downloading = false, message = (result as? Result.Failure)?.error?.toUiText()) }
         }
+    }
+
+    private fun send(event: HomeEvent) {
+        viewModelScope.launch { _events.send(event) }
     }
 }
 
-private data class Catalog(
-    val campaigns: List<pe.fpc.campanas.core.model.Campaign>,
-    val surveys: List<pe.fpc.campanas.core.model.Survey>,
-    val lastSync: Instant?,
-    val examNames: Map<String, String>,
-)
+private fun shortWeekday(date: String): String =
+    runCatching { LocalDate.parse(date).format(DateTimeFormatter.ofPattern("EEE d MMM", Spanish)).replace(".", "") }.getOrDefault(date)
 
-/** Qué se registra en la actividad: «PAP, IVAA · encuesta · firma». */
-internal fun includes(context: WorkContext, examNames: Map<String, String>): String {
-    val a = context.activity
-    return listOfNotNull(
-        a.examIds.takeIf { it.isNotEmpty() }?.joinToString(", ") { examNames[it] ?: it },
-        "encuesta".takeIf { a.surveyIds.isNotEmpty() },
-        "firma".takeIf { a.requiresConsent },
-    ).joinToString(" · ")
+private fun longDay(date: String): String =
+    runCatching { LocalDate.parse(date).format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Spanish)) }.getOrDefault(date)
+
+private fun dateRangeLong(c: Campaign): String? {
+    val start = c.startDate ?: c.activities.minOfOrNull { it.startDate } ?: return null
+    val end = c.endDate ?: c.activities.maxOfOrNull { it.endDate } ?: start
+    return runCatching {
+        val s = LocalDate.parse(start)
+        val e = LocalDate.parse(end)
+        val month = DateTimeFormatter.ofPattern("MMMM", Spanish)
+        if (s == e) "${s.dayOfMonth} de ${s.format(month)}"
+        else if (s.month == e.month) "del ${s.dayOfMonth} al ${e.dayOfMonth} de ${e.format(month)}"
+        else "del ${s.dayOfMonth} de ${s.format(month)} al ${e.dayOfMonth} de ${e.format(month)}"
+    }.getOrNull()
+}
+
+/** «hoy, 7:58», «ayer, 18:40» o «12 dic, 9:05». */
+internal fun relative(instant: Instant, today: String): String {
+    val local = java.time.Instant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(java.time.ZoneId.systemDefault())
+    val time = local.format(DateTimeFormatter.ofPattern("H:mm"))
+    val day = local.toLocalDate().toString()
+    return when (day) {
+        today -> "hoy, $time"
+        plusDays(today, -1) -> "ayer, $time"
+        else -> "${local.format(DateTimeFormatter.ofPattern("d MMM", Spanish)).replace(".", "")}, $time"
+    }
 }

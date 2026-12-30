@@ -87,7 +87,7 @@ object CampanasIcons {
     }
 }
 
-private fun strokeIcon(name: String, strokeWidth: Float, vararg paths: String): ImageVector =
+internal fun strokeIcon(name: String, strokeWidth: Float, vararg paths: String): ImageVector =
     ImageVector.Builder(
         name = name,
         defaultWidth = 24.dp,
@@ -108,7 +108,7 @@ private fun strokeIcon(name: String, strokeWidth: Float, vararg paths: String): 
 
 // Equivalente a <rect x y width height rx> de SVG. Los paths usan banderas de arco
 // separadas por espacios: el parser de Compose no acepta la forma compacta ("0014").
-private fun roundRect(x: Float, y: Float, w: Float, h: Float, r: Float): String {
+internal fun roundRect(x: Float, y: Float, w: Float, h: Float, r: Float): String {
     val iw = w - 2 * r
     val ih = h - 2 * r
     return "M${x + r},${y}h${iw}a$r,$r 0 0 1 $r,${r}v${ih}a$r,$r 0 0 1 -$r,${r}" +
