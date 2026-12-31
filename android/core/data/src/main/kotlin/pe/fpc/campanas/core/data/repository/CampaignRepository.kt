@@ -83,7 +83,9 @@ internal class DefaultCampaignRepository(
                 val rich = data.campaigns.mapNotNull { it.individualSurvey }.distinctBy { it.id }.map { it.toEntity() }
                 val richIds = rich.map { it.id }.toSet()
                 dao.replaceAll(
-                    campaigns = data.campaigns.mapIndexed { i, dto -> dto.toEntity(i) },
+                    // Si el servidor repite una campaña (mismo id), guardar una sola: la base
+                    // local exige ids únicos y un duplicado cerraba la app.
+                    campaigns = data.campaigns.distinctBy { it.id }.mapIndexed { i, dto -> dto.toEntity(i) },
                     cancerTypes = data.cancerTypes.mapIndexed { i, dto -> dto.toEntity(i) },
                     surveys = data.surveys.filter { it.id !in richIds }.map { it.toEntity() } + rich,
                     consentTemplates = data.consentTemplates.map { it.toEntity() },

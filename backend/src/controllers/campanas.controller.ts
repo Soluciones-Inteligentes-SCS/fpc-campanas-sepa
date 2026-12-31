@@ -88,8 +88,14 @@ export function createCampana(req: Request, res: Response) {
   const body = req.body as Partial<WebCampaignModel> & { copiarEncuestasDe?: string };
   const equipo = body.equipo === undefined ? [] : limpiarEquipo(body.equipo, store.usuarios);
   if (!equipo) return res.status(400).json({ error: 'INVALID_TEAM' });
-  const nextNum = store.campanas.length + 17;
-  const newId = body.id || `CAM-${String(nextNum).padStart(3, '0')}`;
+  // Siguiente número libre: el mayor CAM-### existente + 1. Contar campañas repetía ids
+  // cuando alguna se había borrado, y la app móvil no acepta dos campañas con el mismo id.
+  const maxNum = store.campanas.reduce((max, c) => {
+    const n = Number(/^CAM-(\d+)$/.exec(c.id)?.[1]);
+    return Number.isFinite(n) && n > max ? n : max;
+  }, 16);
+  const taken = (id: string) => store.campanas.some((c) => c.id === id);
+  const newId = body.id && !taken(body.id) ? body.id : `CAM-${String(maxNum + 1).padStart(3, '0')}`;
 
   const ceco =
     store.cecos.find((c) => c.codigo === body.cecoCodigo) || store.cecos[0];
