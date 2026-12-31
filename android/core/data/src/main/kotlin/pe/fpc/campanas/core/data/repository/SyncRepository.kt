@@ -190,9 +190,13 @@ internal class DefaultSyncRepository(
         val current = recordDao.get(sent.id) ?: return
         // Si cambió mientras se enviaba, vuelve a ir completo en la próxima vuelta.
         val unchanged = current.updatedAtMillis == sent.updatedAtMillis
+        // Al crear la ficha, el servidor deja cada sección en la versión 1. Sin esto, la primera
+        // corrección por sección (p. ej. firmar después de guardar) iría con base 0 y chocaría.
+        val created = unchanged && !sent.uploaded && current.sectionVersions.isEmpty()
         recordDao.upsert(
             current.copy(
                 uploaded = unchanged,
+                sectionVersions = if (created) RecordSection.entries.associate { it.wire to 1 } else current.sectionVersions,
                 syncState = if (unchanged && synced) SyncState.SYNCED.name else SyncState.PENDING.name,
                 signatureUploaded = current.signatureUploaded || (synced && sentFile(sent.signaturePath, current.signaturePath)),
                 audioUploaded = current.audioUploaded || (synced && sentFile(sent.audioPath, current.audioPath)),
@@ -237,6 +241,21 @@ internal class DefaultSyncRepository(
                         return Result.Success(Unit)
                     }
                     is PatchError.Rejected -> {
+                        if (e.code == RECORD_NOT_FOUND) {
+                            // El servidor no tiene la ficha (se borró o se reinició): va otra vez completa.
+                            val again = current.copy(
+                                uploaded = false,
+                                sectionVersions = emptyMap(),
+                                dirtySections = emptyList(),
+                                conflict = null,
+                                signatureUploaded = false,
+                                audioUploaded = false,
+                                syncState = SyncState.PENDING.name,
+                                syncError = null,
+                            )
+                            recordDao.upsert(again)
+                            return pushNew(again)
+                        }
                         recordDao.upsert(current.copy(syncState = SyncState.FAILED.name, syncError = e.code ?: "REJECTED"))
                         return Result.Success(Unit)
                     }
@@ -293,3 +312,5 @@ internal class DefaultSyncRepository(
         Result.Success(Unit)
     }
 }
+
+private const val RECORD_NOT_FOUND = "RECORD_NOT_FOUND"

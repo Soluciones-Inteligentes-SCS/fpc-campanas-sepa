@@ -38,7 +38,6 @@ class DemoTest : KoinComponent {
         runBlocking {
             val auth = get<AuthRepository>()
             assertTrue(auth.login("demo@fpc.org.pe", MockCredentials.PASSWORD, MockCredentials.CODE) is Result.Success)
-            auth.createPin("2580")
             val sync = get<SyncRepository>()
             assertTrue(sync.syncAll() is Result.Success)
             val campaigns = get<CampaignRepository>().campaigns.first()

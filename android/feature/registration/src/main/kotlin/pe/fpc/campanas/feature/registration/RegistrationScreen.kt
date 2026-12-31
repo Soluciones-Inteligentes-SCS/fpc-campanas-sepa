@@ -1,637 +1,530 @@
 package pe.fpc.campanas.feature.registration
 
-import android.Manifest
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.collections.immutable.toImmutableList
+import kotlin.math.absoluteValue
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import pe.fpc.campanas.core.designsystem.component.CampanasBottomSheet
-import pe.fpc.campanas.core.designsystem.component.CampanasCard
-import pe.fpc.campanas.core.designsystem.component.EmptyState
-import pe.fpc.campanas.core.designsystem.component.HorizontalLine
-import pe.fpc.campanas.core.designsystem.component.InlineAlert
-import pe.fpc.campanas.core.designsystem.component.LinkButton
-import pe.fpc.campanas.core.designsystem.component.LinearMeter
-import pe.fpc.campanas.core.designsystem.component.MissingBanner
-import pe.fpc.campanas.core.designsystem.component.PrimaryButton
-import pe.fpc.campanas.core.designsystem.component.QuietButton
-import pe.fpc.campanas.core.designsystem.component.ScreenHeader
-import pe.fpc.campanas.core.designsystem.component.SmallButton
-import pe.fpc.campanas.core.designsystem.component.rememberSignaturePadState
-import pe.fpc.campanas.core.designsystem.icon.CampanasIcons
-import pe.fpc.campanas.core.designsystem.theme.CampanasTheme
-import pe.fpc.campanas.core.designsystem.theme.Tone
+import pe.fpc.campanas.core.designsystem.component.BackCircle
+import pe.fpc.campanas.core.designsystem.component.ChoiceRow
+import pe.fpc.campanas.core.designsystem.component.EmptyBlock
+import pe.fpc.campanas.core.designsystem.component.FieldErrorText
+import pe.fpc.campanas.core.designsystem.component.Fpc
+import pe.fpc.campanas.core.designsystem.component.FpcCard
+import pe.fpc.campanas.core.designsystem.component.FpcTag
+import pe.fpc.campanas.core.designsystem.component.Hairline
+import pe.fpc.campanas.core.designsystem.component.PillButton
+import pe.fpc.campanas.core.designsystem.component.PillStyle
+import pe.fpc.campanas.core.designsystem.component.SelectPill
+import pe.fpc.campanas.core.designsystem.component.TagTone
+import pe.fpc.campanas.core.designsystem.component.UnderlineLink
+import pe.fpc.campanas.core.designsystem.icon.FpcIcons
 import pe.fpc.campanas.core.model.ConsentStatus
-import pe.fpc.campanas.core.model.MissingItem
+import pe.fpc.campanas.core.model.DocumentType
+import pe.fpc.campanas.core.model.Insurance
+import pe.fpc.campanas.core.model.RecordSection
+import pe.fpc.campanas.core.model.Sex
 import pe.fpc.campanas.core.model.groupPhone
 import pe.fpc.campanas.core.ui.ObserveAsEvents
-import pe.fpc.campanas.feature.registration.form.CompanionSection
-import pe.fpc.campanas.feature.registration.form.ConsentSection
-import pe.fpc.campanas.feature.registration.form.ContactSection
-import pe.fpc.campanas.feature.registration.form.DocumentSection
-import pe.fpc.campanas.feature.registration.form.ExamsSection
-import pe.fpc.campanas.feature.registration.form.FormAction
-import pe.fpc.campanas.feature.registration.form.IdentitySection
-import pe.fpc.campanas.feature.registration.form.ObservationSection
-import pe.fpc.campanas.feature.registration.form.QuestionSection
+import pe.fpc.campanas.feature.registration.form.AdultRelationships
 import pe.fpc.campanas.feature.registration.form.RecordForm
-import pe.fpc.campanas.feature.registration.form.documentTypeLabel
-import pe.fpc.campanas.feature.registration.form.resultLabel
-import pe.fpc.campanas.feature.registration.ui.FieldActions
-import pe.fpc.campanas.feature.registration.ui.StepScaffold
+import pe.fpc.campanas.feature.registration.form.Relationships
+import pe.fpc.campanas.feature.registration.ui.InputKind
+import pe.fpc.campanas.feature.registration.ui.QuestionHead
+import pe.fpc.campanas.feature.registration.ui.StepField
+import pe.fpc.campanas.feature.registration.ui.rememberShake
+import pe.fpc.campanas.feature.registration.ui.shake
 
 @Composable
 fun RegistrationRoot(
     args: RegistrationArgs,
     key: String,
     onExit: () -> Unit,
-    onOpenRecord: (recordId: String) -> Unit,
+    onOpenRecord: (String) -> Unit,
     onRegisterAnother: (activityId: String) -> Unit,
+    onOpenSection: (recordId: String, section: RecordSection) -> Unit,
 ) {
     val viewModel: RegistrationViewModel = koinViewModel(key = key) { parametersOf(args) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        viewModel.onAction(RegistrationAction.OnPermissionResult(granted))
-    }
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             RegistrationEvent.Exit -> onExit()
             is RegistrationEvent.OpenRecord -> onOpenRecord(event.recordId)
             is RegistrationEvent.RegisterAnother -> onRegisterAnother(event.activityId)
-            RegistrationEvent.RequestMicPermission -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            is RegistrationEvent.OpenSection -> onOpenSection(event.recordId, event.section)
         }
     }
-    BackHandler { viewModel.onAction(RegistrationAction.OnBack) }
-    RegistrationScreen(state = state, form = viewModel.form, onAction = viewModel::onAction)
+    RegistrationScreen(state, viewModel.form, viewModel::onAction, onExit)
 }
 
 @Composable
-fun RegistrationScreen(state: RegistrationState, form: RecordForm, onAction: (RegistrationAction) -> Unit) {
-    val c = CampanasTheme.colors
+fun RegistrationScreen(state: RegistrationState, form: RecordForm, onAction: (RegistrationAction) -> Unit, onExit: () -> Unit) {
     when {
-        state.loading -> Box(Modifier.fillMaxSize().background(c.surface))
-        state.missingActivity -> Column(
-            Modifier
-                .fillMaxSize()
-                .background(c.surface)
-                .statusBarsPadding()
-                .padding(CampanasTheme.spacing.page),
-        ) {
-            EmptyState(
-                title = stringResource(R.string.reg_missing_activity_title),
-                body = stringResource(R.string.reg_missing_activity_body),
-                action = stringResource(R.string.reg_go_today),
-                onAction = { onAction(RegistrationAction.OnGoToday) },
-            )
-        }
-        state.accessClosed -> Column(
-            Modifier
-                .fillMaxSize()
-                .background(c.surface)
-                .statusBarsPadding()
-                .padding(CampanasTheme.spacing.page),
-        ) {
-            EmptyState(
-                title = stringResource(R.string.reg_access_closed_title),
-                body = stringResource(R.string.reg_access_closed_body),
-                action = stringResource(R.string.reg_go_today),
-                onAction = { onAction(RegistrationAction.OnGoToday) },
-            )
-        }
-        state.outcome != null -> OutcomeScreen(state.outcome, onAction)
-        else -> StepScreen(state, form, onAction)
+        state.loading -> Box(Modifier.fillMaxSize().background(Color.White))
+        state.missingActivity || state.accessClosed -> Unavailable(state, onExit)
+        state.saved != null -> SavedHub(state.saved, onAction, onExit)
+        state.summary -> Summary(state, form, onAction)
+        else -> Carousel(state, form, onAction)
     }
+}
 
-    when (state.sheet) {
-        RegSheet.PHONE_READBACK -> CampanasBottomSheet(
-            onDismissRequest = { onAction(RegistrationAction.OnFixPhone) },
-            title = stringResource(R.string.reg_readback_title),
-            description = stringResource(R.string.reg_readback_desc),
-        ) {
-            Text(
-                text = state.phoneReadback,
-                style = CampanasTheme.typography.displayLarge.copy(fontSize = 34.sp, letterSpacing = 1.sp),
-                color = c.heading,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
+@Composable
+private fun Unavailable(state: RegistrationState, onExit: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Color.White).systemBarsPadding()) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp)) { BackCircle(onExit) }
+        EmptyBlock(
+            icon = if (state.accessClosed) FpcIcons.Lock else FpcIcons.Calendar,
+            title = if (state.accessClosed) "Tu acceso a esta campaña no está abierto" else "Esta actividad ya no está en el teléfono",
+            body = if (state.accessClosed) "Pide a tu coordinador que revise tus fechas de acceso." else "Actualiza las campañas desde Inicio y vuelve a intentarlo.",
+        ) { PillButton("Volver", onExit, Modifier.fillMaxWidth()) }
+    }
+}
+
+// ------------------------------------------------------------------ tarjetas
+
+@Composable
+private fun Carousel(state: RegistrationState, form: RecordForm, onAction: (RegistrationAction) -> Unit) {
+    BackHandler { onAction(RegistrationAction.OnPrevious) }
+    // El documento y el nombre no son un usuario y una contraseña: que el gestor de contraseñas
+    // no ofrezca guardarlos al pasar de paso ni al salir.
+    val autofill = LocalAutofillManager.current
+    LaunchedEffect(state.index) { autofill?.cancel() }
+    DisposableEffect(autofill) { onDispose { autofill?.cancel() } }
+    val pager = rememberPagerState(initialPage = state.index) { state.steps.size }
+    LaunchedEffect(state.index, state.steps.size) {
+        if (pager.currentPage != state.index) pager.animateScrollToPage(state.index)
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val textStep = state.step.isText()
+    LaunchedEffect(state.step) { if (!textStep) keyboard?.hide() }
+    val shake = rememberShake(state.errorTick)
+
+    Column(Modifier.fillMaxSize().background(Fpc.Warm).systemBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NavArrow(FpcIcons.Back, "Anterior", enabled = true) { onAction(RegistrationAction.OnPrevious) }
+            NavArrow(FpcIcons.Forward, "Siguiente", enabled = state.index < state.steps.size - 1) { onAction(RegistrationAction.OnNext) }
+            Spacer(Modifier.weight(1f))
+            Text("${state.index + 1} de ${state.steps.size}", style = Fpc.Meta, color = Fpc.Text2)
+            Spacer(Modifier.weight(1f))
+            PillButton(
+                if (state.fromSummary) "Resumen" else "Terminar",
+                { onAction(RegistrationAction.OnFinish) },
+                height = 40.dp,
+            )
+        }
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 30.dp),
+            pageSpacing = 14.dp,
+            userScrollEnabled = false,
+            verticalAlignment = Alignment.CenterVertically,
+            key = { state.steps.getOrNull(it)?.name ?: it.toString() },
+        ) { page ->
+            val step = state.steps.getOrNull(page) ?: return@HorizontalPager
+            val active = page == state.index
+            val distance = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .padding(vertical = CampanasTheme.spacing.xl),
-            )
-            SheetButtons(
-                primary = stringResource(R.string.reg_readback_ok),
-                onPrimary = { onAction(RegistrationAction.OnConfirmPhone) },
-                secondary = stringResource(R.string.reg_readback_fix),
-                onSecondary = { onAction(RegistrationAction.OnFixPhone) },
-            )
-        }
-        RegSheet.NO_TESTS -> CampanasBottomSheet(
-            onDismissRequest = { onAction(RegistrationAction.OnDismissSheet) },
-            title = stringResource(R.string.reg_no_tests_title),
-            description = stringResource(R.string.reg_no_tests_desc),
-        ) {
-            SheetButtons(
-                primary = stringResource(R.string.reg_no_tests_confirm),
-                onPrimary = { onAction(RegistrationAction.OnNoTests) },
-                secondary = stringResource(R.string.reg_back_to_tests),
-                onSecondary = { onAction(RegistrationAction.OnDismissSheet) },
-            )
-        }
-        RegSheet.REFUSE -> CampanasBottomSheet(
-            onDismissRequest = { onAction(RegistrationAction.OnDismissSheet) },
-            title = stringResource(R.string.reg_refuse_title, form.fullName.ifBlank { stringResource(R.string.reg_the_person) }),
-            description = stringResource(R.string.reg_refuse_desc),
-        ) {
-            SheetButtons(
-                primary = stringResource(R.string.reg_refuse_confirm),
-                onPrimary = { onAction(RegistrationAction.OnConfirmRefuse) },
-                secondary = stringResource(R.string.reg_back),
-                onSecondary = { onAction(RegistrationAction.OnDismissSheet) },
-            )
-        }
-        null -> Unit
-    }
-}
-
-@Composable
-private fun SheetButtons(primary: String, onPrimary: () -> Unit, secondary: String, onSecondary: () -> Unit) {
-    PrimaryButton(text = primary, onClick = onPrimary, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp))
-    QuietButton(text = secondary, onClick = onSecondary, modifier = Modifier.fillMaxWidth().padding(top = CampanasTheme.spacing.sm))
-}
-
-@Composable
-private fun stepTitle(state: RegistrationState): String = stringResource(
-    when (state.step) {
-        RegStep.DOCUMENT -> R.string.reg_step_document
-        RegStep.PERSON -> R.string.reg_step_person
-        RegStep.CONSENT -> R.string.reg_step_consent
-        RegStep.EXAMS -> R.string.reg_step_exams
-        RegStep.SURVEY -> R.string.reg_step_survey
-        RegStep.REVIEW -> R.string.reg_step_review
-    },
-)
-
-@Composable
-private fun StepScreen(state: RegistrationState, form: RecordForm, onAction: (RegistrationAction) -> Unit) {
-    val spacing = CampanasTheme.spacing
-    val pad = rememberSignaturePadState()
-    val density = LocalDensity.current
-    val formAction: (FormAction) -> Unit = { onAction(RegistrationAction.Form(it)) }
-    val back: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        QuietButton(
-            text = stringResource(if (state.step == RegStep.DOCUMENT) R.string.reg_exit else R.string.reg_back),
-            onClick = { onAction(RegistrationAction.OnBack) },
-            modifier = Modifier.weight(1f),
-        )
-    }
-    // Orden libre: con la persona creada, se guarda y lo demás se completa desde su ficha.
-    val saveNow: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        QuietButton(
-            text = stringResource(R.string.reg_save_now),
-            onClick = { onAction(RegistrationAction.OnSaveNow) },
-            modifier = Modifier.weight(1f),
-        )
-    }
-
-    StepScaffold(
-        header = {
-            ScreenHeader(
-                title = stepTitle(state),
-                subtitle = "${state.campaignName} · ${state.activityLabel}",
-                progress = (state.stepNumber - 1) to state.stepCount,
-            )
-        },
-        actions = {
-            when (state.step) {
-                RegStep.CONSENT -> FieldActions(
-                    primary = stringResource(R.string.reg_consent_accept),
-                    onPrimary = { onAction(RegistrationAction.OnSign(pad.toImageBitmap(density))) },
-                    primaryEnabled = !pad.isEmpty && state.consentText != null,
-                ) {
-                    back()
-                    QuietButton(
-                        text = stringResource(R.string.reg_consent_refuse),
-                        onClick = { onAction(RegistrationAction.OnRefuse) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (!state.returnToReview) saveNow()
-                }
-                RegStep.SURVEY -> {
-                    val question = state.context.questions.getOrNull(state.questionIndex)
-                    val answered = question != null && !state.choices.answers[question.id].isNullOrEmpty()
-                    FieldActions(
-                        primary = stringResource(R.string.reg_next),
-                        onPrimary = { onAction(RegistrationAction.OnContinue) },
-                        primaryEnabled = answered,
-                    ) {
-                        back()
-                        QuietButton(
-                            text = stringResource(R.string.reg_skip),
-                            onClick = { onAction(RegistrationAction.OnSkipQuestion) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (!state.returnToReview) saveNow()
+                    .graphicsLayer {
+                        val scale = 1f - 0.06f * distance
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - 0.35f * distance
                     }
-                }
-                RegStep.REVIEW -> FieldActions(
-                    primary = stringResource(if (state.missing.isEmpty()) R.string.reg_save else R.string.reg_save_anyway),
-                    onPrimary = { onAction(RegistrationAction.OnSave) },
-                    loading = state.saving,
-                ) { back() }
-                RegStep.DOCUMENT -> FieldActions(
-                    primary = stringResource(R.string.reg_continue),
-                    onPrimary = { onAction(RegistrationAction.OnContinue) },
-                    primaryEnabled = state.blockingMatch == null,
-                ) { back() }
-                else -> FieldActions(
-                    primary = stringResource(if (state.returnToReview) R.string.reg_back_to_review else R.string.reg_continue),
-                    onPrimary = { onAction(RegistrationAction.OnContinue) },
-                ) {
-                    back()
-                    if (!state.returnToReview) saveNow()
-                }
-            }
-        },
-    ) {
-        when (state.step) {
-            RegStep.DOCUMENT -> {
-                DocumentSection(
-                    form = form,
-                    choices = state.choices,
-                    error = state.documentError,
-                    onAction = formAction,
-                    onDone = { onAction(RegistrationAction.OnContinue) },
-                )
-                // Espacio reservado: el resultado de la búsqueda no empuja nada hacia arriba.
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                    modifier = Modifier
-                        .padding(top = spacing.xl)
-                        .heightIn(min = 120.dp),
-                ) {
-                    state.blockingMatch?.let { match ->
-                        InlineAlert(text = stringResource(R.string.reg_match_same, match.name), tone = Tone.Amber)
-                        SmallButton(text = stringResource(R.string.reg_match_open), onClick = { onAction(RegistrationAction.OnOpenMatch(match.recordId)) })
-                    }
-                    if (state.blockingMatch == null) {
-                        state.matches.take(2).forEach { match ->
-                            CampanasCard {
-                                Text(text = match.name, style = CampanasTheme.typography.value, color = CampanasTheme.colors.text)
-                                Text(
-                                    text = stringResource(R.string.reg_match_other, match.where),
-                                    style = CampanasTheme.typography.bodySmall,
-                                    color = CampanasTheme.colors.textSecondary,
-                                )
-                                SmallButton(
-                                    text = stringResource(R.string.reg_match_use),
-                                    onClick = { onAction(RegistrationAction.OnUseMatch(match.recordId)) },
-                                    filled = true,
-                                    modifier = Modifier.padding(top = spacing.sm),
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.reg_doc_required),
-                        style = CampanasTheme.typography.bodySmall,
-                        color = CampanasTheme.colors.textSecondary,
-                    )
-                }
-            }
-            RegStep.PERSON -> {
-                IdentitySection(
-                    form = form,
-                    choices = state.choices,
-                    formType = state.context.form,
-                    nameError = state.nameError,
-                    ageError = state.ageError,
-                    onAction = formAction,
-                )
-                SectionTitle(stringResource(R.string.reg_section_companion))
-                when {
-                    state.minor -> CompanionSection(form = form, choices = state.choices, nameError = state.companionError, onAction = formAction)
-                    state.choices.showCompanion -> {
-                        CompanionSection(
-                            form = form,
-                            choices = state.choices,
-                            nameError = false,
-                            onAction = formAction,
-                            minor = false,
-                        )
-                        LinkButton(text = stringResource(R.string.reg_remove_companion), onClick = { formAction(FormAction.ToggleCompanion) })
-                    }
-                    else -> LinkButton(text = stringResource(R.string.reg_add_companion), onClick = { formAction(FormAction.ToggleCompanion) })
-                }
-                SectionTitle(stringResource(R.string.reg_section_contact))
-                ContactSection(
-                    form = form,
-                    choices = state.choices,
-                    minor = state.minor,
-                    phoneError = state.phoneError,
-                    extraPhoneError = state.extraPhoneError,
-                    onAction = formAction,
-                )
-            }
-            RegStep.CONSENT -> ConsentSection(
-                text = state.consentText,
-                handoverTo = state.signerName.ifBlank { stringResource(R.string.reg_the_person) },
-                signerName = state.signerName,
-                pad = pad,
-                signatureError = state.signatureError,
-                showLegal = state.showLegal,
-                onToggleLegal = { onAction(RegistrationAction.OnToggleLegal) },
-            )
-            RegStep.EXAMS -> ExamsSection(context = state.context, choices = state.choices, onAction = formAction)
-            RegStep.SURVEY -> state.context.questions.getOrNull(state.questionIndex)?.let { question ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.reg_question_of, state.questionIndex + 1, state.context.questions.size),
-                        style = CampanasTheme.typography.label,
-                        color = CampanasTheme.colors.textSecondary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // Puntaje que se va sumando con lo marcado (no se escribe a mano).
-                    if (state.context.scored) {
-                        val (points, max) = state.context.score(state.choices.answers)
-                        Text(
-                            text = stringResource(R.string.reg_survey_score, points, max),
-                            style = CampanasTheme.typography.label,
-                            color = CampanasTheme.colors.heading,
-                        )
-                    }
-                }
-                LinearMeter(
-                    progress = (state.questionIndex + 1f) / state.context.questions.size,
-                    modifier = Modifier.padding(top = spacing.xs, bottom = spacing.xl),
-                )
-                QuestionSection(
-                    question = question,
-                    selected = state.choices.answers[question.id].orEmpty(),
-                    onAnswer = { onAction(RegistrationAction.OnAnswer(it)) },
-                )
-            }
-            RegStep.REVIEW -> ReviewContent(state, form, onAction)
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = CampanasTheme.typography.titleSmall,
-        color = CampanasTheme.colors.heading,
-        modifier = Modifier.padding(top = CampanasTheme.spacing.xxl * 1.5f, bottom = CampanasTheme.spacing.md),
-    )
-}
-
-@Composable
-internal fun missingLabel(item: MissingItem): String = stringResource(
-    when (item) {
-        MissingItem.DOCUMENT -> R.string.reg_missing_document
-        MissingItem.NAME -> R.string.reg_missing_name
-        MissingItem.SEX -> R.string.reg_missing_sex
-        MissingItem.AGE -> R.string.reg_missing_age
-        MissingItem.PHONE -> R.string.reg_missing_phone
-        MissingItem.INSURANCE -> R.string.reg_missing_insurance
-        MissingItem.COMPANION -> R.string.reg_missing_companion
-        MissingItem.CONSENT -> R.string.reg_missing_consent
-        MissingItem.RESULTS -> R.string.reg_missing_results
-        MissingItem.SURVEY -> R.string.reg_missing_survey
-    },
-)
-
-/** M-55: lo que falta, el resumen (cada fila lleva a su paso) y la observación opcional. */
-@Composable
-private fun ReviewContent(state: RegistrationState, form: RecordForm, onAction: (RegistrationAction) -> Unit) {
-    val spacing = CampanasTheme.spacing
-    val choices = state.choices
-    val none = stringResource(R.string.reg_missing_value)
-    if (state.missing.isNotEmpty()) {
-        MissingBanner(
-            title = stringResource(R.string.reg_missing_title),
-            body = stringResource(R.string.reg_missing_body),
-            items = state.missing.map { missingLabel(it) }.toImmutableList(),
-            onItem = { onAction(RegistrationAction.OnJumpTo(state.missing[it])) },
-            modifier = Modifier.padding(bottom = spacing.lg),
-        )
-    }
-    CampanasCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = spacing.card, vertical = spacing.xxs)) {
-        ReviewRow(
-            label = documentTypeLabel(choices.documentType),
-            value = form.document.ifBlank { stringResource(R.string.reg_no_document) },
-            onClick = { onAction(RegistrationAction.OnEditStep(RegStep.DOCUMENT)) },
-        )
-        HorizontalLine()
-        ReviewRow(
-            label = stringResource(R.string.reg_name),
-            value = listOfNotNull(form.fullName.ifBlank { null }, form.age?.let { stringResource(R.string.reg_age_years, it) })
-                .joinToString(" · ").ifBlank { none },
-            onClick = { onAction(RegistrationAction.OnEditStep(RegStep.PERSON)) },
-        )
-        HorizontalLine()
-        ReviewRow(
-            label = stringResource(R.string.reg_phone),
-            value = form.phone.takeIf { it.isNotEmpty() }?.let(::groupPhone) ?: none,
-            onClick = { onAction(RegistrationAction.OnEditStep(RegStep.PERSON)) },
-        )
-        if (state.minor || form.fields.guardianName.text.isNotBlank()) {
-            HorizontalLine()
-            ReviewRow(
-                label = stringResource(R.string.reg_section_companion),
-                value = listOfNotNull(form.fields.guardianName.text.toString().ifBlank { null }, choices.relationship)
-                    .joinToString(" · ").ifBlank { none },
-                onClick = { onAction(RegistrationAction.OnEditStep(RegStep.PERSON)) },
-            )
-        }
-        if (RegStep.CONSENT in state.steps) {
-            HorizontalLine()
-            ReviewRow(
-                label = stringResource(R.string.reg_step_consent),
-                value = when (choices.consent.status) {
-                    ConsentStatus.SIGNED -> stringResource(R.string.reg_consent_signed_by, choices.consent.signerName)
-                    ConsentStatus.REFUSED -> stringResource(R.string.reg_consent_refused)
-                    ConsentStatus.PENDING -> none
-                },
-                onClick = { onAction(RegistrationAction.OnEditStep(RegStep.CONSENT)) },
-            )
-        }
-        if (RegStep.EXAMS in state.steps) {
-            HorizontalLine()
-            val exams = state.context.exams.filter { it.id in choices.exams }
-            val resultNames = exams.associate { it.id to resultLabel(choices.results[it.id]) }
-            ReviewRow(
-                label = stringResource(R.string.reg_step_exams),
-                value = when {
-                    exams.isEmpty() && choices.testTaken == false -> stringResource(R.string.reg_exams_none)
-                    exams.isEmpty() -> none
-                    state.context.acceptsResults -> exams.joinToString("\n") { "${it.name}: ${resultNames[it.id]}" }
-                    else -> exams.joinToString(" · ") { it.name }
-                },
-                onClick = { onAction(RegistrationAction.OnEditStep(RegStep.EXAMS)) },
-            )
-        }
-        if (RegStep.SURVEY in state.steps) {
-            HorizontalLine()
-            val total = state.context.questions.size
-            val answered = state.context.questions.count { !choices.answers[it.id].isNullOrEmpty() }
-            val score = if (state.context.scored) state.context.score(choices.answers) else null
-            ReviewRow(
-                label = stringResource(R.string.reg_step_survey),
-                value = stringResource(R.string.reg_survey_answered, answered, total) +
-                    (score?.let { " · " + stringResource(R.string.reg_survey_score, it.first, it.second) } ?: ""),
-                onClick = { onAction(RegistrationAction.OnEditStep(RegStep.SURVEY)) },
-            )
-        }
-    }
-    SectionTitle(stringResource(R.string.reg_section_observation))
-    ObservationSection(
-        form = form,
-        choices = choices,
-        audio = state.audio,
-        onRecord = { onAction(RegistrationAction.OnRecordClick) },
-        onPlay = { onAction(RegistrationAction.OnPlayAudio) },
-        onDeleteAudio = { onAction(RegistrationAction.OnDeleteAudio) },
-    )
-}
-
-@Composable
-private fun ReviewRow(label: String, value: String, onClick: () -> Unit) {
-    val c = CampanasTheme.colors
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(vertical = CampanasTheme.spacing.md),
-    ) {
-        Text(text = label, style = CampanasTheme.typography.bodySmall, color = c.textSecondary, modifier = Modifier.weight(0.9f))
-        Text(
-            text = value,
-            style = CampanasTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = c.text,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1.6f),
-        )
-        Icon(
-            CampanasIcons.ChevronRight,
-            contentDescription = null,
-            tint = c.textTertiary,
-            modifier = Modifier
-                .padding(start = 8.dp)
-                .size(16.dp),
-        )
-    }
-}
-
-/** M-56 y M-57: la acción principal queda donde estaba «Guardar», para encadenar. */
-@Composable
-private fun OutcomeScreen(outcome: RegOutcome, onAction: (RegistrationAction) -> Unit) {
-    val c = CampanasTheme.colors
-    val spacing = CampanasTheme.spacing
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(c.surface)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = spacing.page * 1.5f),
-        ) {
-            val tone = CampanasTheme.tones[if (outcome is RegOutcome.Saved) Tone.Green else Tone.Gray]
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(72.dp)
-                    .background(tone.soft, CircleShape),
+                    .then(if (active) Modifier.shake(shake) else Modifier)
+                    .shadow(if (active) 18.dp else 4.dp, RoundedCornerShape(28.dp), ambientColor = Color(0x22000000), spotColor = Color(0x22000000))
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.White)
+                    .heightIn(max = 620.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
             ) {
-                Icon(
-                    if (outcome is RegOutcome.Saved) CampanasIcons.Check else CampanasIcons.Close,
-                    contentDescription = null,
-                    tint = tone.content,
-                    modifier = Modifier.size(36.dp),
-                )
-            }
-            Text(
-                text = when (outcome) {
-                    is RegOutcome.Saved -> stringResource(R.string.reg_saved_title, outcome.name)
-                    is RegOutcome.Closed -> stringResource(R.string.reg_closed_title, outcome.name.ifBlank { stringResource(R.string.reg_the_person) })
-                },
-                style = CampanasTheme.typography.titleMedium,
-                color = c.heading,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = spacing.xl),
-            )
-            Text(
-                text = when (outcome) {
-                    is RegOutcome.Saved -> stringResource(R.string.reg_saved_body)
-                    is RegOutcome.Closed -> stringResource(R.string.reg_closed_body)
-                },
-                style = CampanasTheme.typography.bodyLarge,
-                color = c.textSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = spacing.sm),
-            )
-            if (outcome is RegOutcome.Saved && outcome.hasFinding) {
-                InlineAlert(
-                    text = stringResource(R.string.reg_saved_finding),
-                    tone = Tone.Amber,
-                    modifier = Modifier.padding(top = spacing.xl),
-                )
+                StepContent(step, active, state, form, onAction)
             }
         }
-        FieldActions(
-            primary = stringResource(R.string.reg_register_another),
-            onPrimary = { onAction(RegistrationAction.OnRegisterAnother) },
-        ) {
-            if (outcome is RegOutcome.Saved) {
-                QuietButton(
-                    text = stringResource(R.string.reg_view_record),
-                    onClick = { onAction(RegistrationAction.OnViewRecord) },
-                    modifier = Modifier.weight(1f),
-                )
+        PillButton(
+            text = if (state.fromSummary) "Listo" else "Siguiente",
+            onClick = { onAction(RegistrationAction.OnNext) },
+            style = PillStyle.Primary,
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+        )
+    }
+}
+
+private fun Step.isText() = this in setOf(Step.DOC_NUMBER, Step.NAME, Step.AGE, Step.GUARDIAN_NAME, Step.PHONE, Step.COMPANION_NAME, Step.COMPANION_PHONE)
+
+@Composable
+private fun NavArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, tint = if (enabled) Fpc.Ink else Fpc.Text3, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun ColumnScope.StepContent(step: Step, active: Boolean, state: RegistrationState, form: RecordForm, onAction: (RegistrationAction) -> Unit) {
+    val c = state.choices
+    val f = form.fields
+    val error = state.error.takeIf { active }
+    val next = { onAction(RegistrationAction.OnNext) }
+    val companion = f.extraContactName.text.toString().trim().substringBefore(' ').ifBlank { "el acompañante" }
+    when (step) {
+        Step.DOC_TYPE -> {
+            QuestionHead(FpcIcons.Id, "¿Qué documento tiene?", "Si no tiene ninguno, igual se puede registrar.")
+            Options(
+                listOf(DocChoice.DNI to "DNI", DocChoice.CE to "Carné de extranjería", DocChoice.CPP to "Permiso temporal (CPP)", DocChoice.NONE to "No tiene documento"),
+                state.docChoice,
+            ) { onAction(RegistrationAction.OnDocChoice(it)) }
+            error?.let { FieldErrorText(it) }
+        }
+        Step.DOC_NUMBER -> {
+            val type = c.documentType
+            QuestionHead(FpcIcons.Id, "Número de ${type.label()}", "${type.length} dígitos.")
+            StepField(f.document, InputKind.Digits, if (type == DocumentType.DNI) "45678912" else "001234567", active, error, next, maxLength = type.length)
+            state.matches.forEach { m -> MatchCard(m, onAction) }
+        }
+        Step.NAME -> {
+            QuestionHead(FpcIcons.User, "¿Cómo se llama?", "Nombres y apellidos, como en su documento.")
+            StepField(f.fullName, InputKind.Name, "Rosa Quispe Mamani", active, error, next, maxLength = 80, showCounter = true)
+        }
+        Step.SEX -> {
+            QuestionHead(FpcIcons.User, "Sexo", null)
+            Options(listOf(Sex.FEMALE to "Mujer", Sex.MALE to "Hombre"), c.sex) { onAction(RegistrationAction.OnSex(it)) }
+            error?.let { FieldErrorText(it) }
+        }
+        Step.AGE -> {
+            QuestionHead(FpcIcons.Cake, "¿Cuántos años tiene?", "Años cumplidos.")
+            StepField(f.age, InputKind.Digits, "42", active, error, next, maxLength = 3)
+        }
+        Step.GUARDIAN_NAME -> {
+            QuestionHead(FpcIcons.Group, "¿Quién la acompaña?", "Es menor de edad: su acompañante firma el consentimiento.")
+            StepField(f.guardianName, InputKind.Name, "Nombre del acompañante", active, error, next)
+        }
+        Step.GUARDIAN_RELATION -> {
+            QuestionHead(FpcIcons.Group, "Parentesco", "Qué es del menor quien lo acompaña.")
+            Chips(Relationships, c.relationship) { onAction(RegistrationAction.OnGuardianRelation(it)) }
+            error?.let { FieldErrorText(it) }
+        }
+        Step.INSURANCE -> {
+            QuestionHead(FpcIcons.Shield, "¿Qué seguro tiene?", null)
+            Options(listOf(Insurance.SIS to "SIS", Insurance.ESSALUD to "EsSalud", Insurance.OTHER to "Otro seguro"), c.insurance) {
+                onAction(RegistrationAction.OnInsurance(it))
             }
-            QuietButton(
-                text = stringResource(R.string.reg_go_today),
-                onClick = { onAction(RegistrationAction.OnGoToday) },
-                modifier = Modifier.weight(1f),
+            error?.let { FieldErrorText(it) }
+        }
+        Step.CONTACT -> {
+            val center = state.healthCenter.ifBlank { "el centro de salud de la campaña" }
+            QuestionHead(
+                FpcIcons.Chat,
+                "¿Cómo la contactamos?",
+                "Para avisarle resultados o citas. Si no tiene celular ni acompañante con uno, $center (el centro de salud de la campaña) se comunica con ella.",
             )
+            Options(
+                listOf(ContactMode.SELF to "Su propio celular", ContactMode.COMPANION to "Un acompañante", ContactMode.HEALTH_CENTER to "El centro de salud"),
+                state.contact,
+            ) { onAction(RegistrationAction.OnContact(it)) }
+            error?.let { FieldErrorText(it) }
+        }
+        Step.PHONE -> {
+            QuestionHead(FpcIcons.Phone, "¿Cuál es su celular?", "SEPA la llamará a este número.")
+            StepField(f.phone, InputKind.Phone, "987 654 321", active, error, next)
+        }
+        Step.COMPANION_NAME -> {
+            QuestionHead(FpcIcons.Group, "¿Cómo se llama el acompañante?", "Quien recibirá la llamada por ella.")
+            StepField(f.extraContactName, InputKind.Name, "Juan Quispe", active, error, next)
+        }
+        Step.COMPANION_RELATION -> {
+            QuestionHead(FpcIcons.Group, "Parentesco de $companion con la paciente", null)
+            Chips(AdultRelationships, c.contactRelation) { onAction(RegistrationAction.OnCompanionRelation(it)) }
+            error?.let { FieldErrorText(it) }
+        }
+        Step.COMPANION_PHONE -> {
+            QuestionHead(FpcIcons.Phone, "Celular de $companion", "SEPA llamará a $companion para avisarle.")
+            StepField(f.extraPhone, InputKind.Phone, "987 654 321", active, error, next)
         }
     }
 }
+
+@Composable
+private fun <T> Options(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.forEach { (value, label) ->
+            ChoiceRow(label, selected == value, { onSelect(value) }, shape = RoundedCornerShape(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun Chips(options: List<String>, selected: String?, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option -> SelectPill(option, selected == option, { onSelect(option) }) }
+    }
+}
+
+@Composable
+private fun MatchCard(match: MatchUi, onAction: (RegistrationAction) -> Unit) {
+    FpcCard(Modifier.padding(top = 16.dp), background = Fpc.Soft, border = Fpc.Soft, padding = PaddingValues(14.dp)) {
+        Text(if (match.sameActivity) "Ya está registrada en esta actividad" else "Ya se registró antes", style = Fpc.MetaStrong, color = Fpc.Ink)
+        Text("${match.name} · ${match.where}", style = Fpc.Meta, color = Fpc.Text2, modifier = Modifier.padding(top = 2.dp))
+        Row(Modifier.padding(top = 6.dp)) {
+            if (match.sameActivity) {
+                UnderlineLink("Abrir su ficha", { onAction(RegistrationAction.OnOpenMatch(match.recordId)) })
+            } else {
+                UnderlineLink("Usar sus datos", { onAction(RegistrationAction.OnUseMatch(match.recordId)) })
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ resumen
+
+private data class SummaryRow(val label: String, val value: String?, val step: Step)
+
+@Composable
+private fun Summary(state: RegistrationState, form: RecordForm, onAction: (RegistrationAction) -> Unit) {
+    BackHandler { onAction(RegistrationAction.OnSummaryBack) }
+    val c = state.choices
+    val f = form.fields
+    val rows = buildList {
+        add(
+            SummaryRow(
+                "Tipo de documento",
+                when (state.docChoice) {
+                    DocChoice.DNI -> "DNI"
+                    DocChoice.CE -> "Carné de extranjería"
+                    DocChoice.CPP -> "Permiso temporal (CPP)"
+                    DocChoice.NONE -> "No tiene documento"
+                    null -> null
+                },
+                Step.DOC_TYPE,
+            ),
+        )
+        if (state.docChoice != DocChoice.NONE) add(SummaryRow("Número de documento", form.document.ifBlank { null }, Step.DOC_NUMBER))
+        add(SummaryRow("Nombre", form.fullName.ifBlank { null }, Step.NAME))
+        add(SummaryRow("Sexo", c.sex?.let { if (it == Sex.FEMALE) "Mujer" else "Hombre" }, Step.SEX))
+        add(SummaryRow("Edad", form.age?.let { "$it años" }, Step.AGE))
+        if (state.minor) {
+            add(SummaryRow("Acompañante que firma", f.guardianName.text.toString().ifBlank { null }, Step.GUARDIAN_NAME))
+            add(SummaryRow("Parentesco", c.relationship, Step.GUARDIAN_RELATION))
+        }
+        if (!state.awareness) {
+            add(SummaryRow("Seguro", c.insurance?.let { when (it) { Insurance.SIS -> "SIS"; Insurance.ESSALUD -> "EsSalud"; Insurance.OTHER -> "Otro seguro" } }, Step.INSURANCE))
+        }
+        add(
+            SummaryRow(
+                "Contacto",
+                when (state.contact) {
+                    ContactMode.SELF -> "A su propio celular"
+                    ContactMode.COMPANION -> "Por un acompañante"
+                    ContactMode.HEALTH_CENTER -> "${state.healthCenter.ifBlank { "El centro de salud" }} se comunica con ella"
+                    null -> null
+                },
+                Step.CONTACT,
+            ),
+        )
+        when (state.contact) {
+            ContactMode.SELF -> add(SummaryRow("Celular", form.phone.ifBlank { null }?.let(::groupPhone), Step.PHONE))
+            ContactMode.COMPANION -> {
+                add(SummaryRow("Acompañante", f.extraContactName.text.toString().ifBlank { null }, Step.COMPANION_NAME))
+                add(SummaryRow("Parentesco", c.contactRelation, Step.COMPANION_RELATION))
+                add(SummaryRow("Celular del acompañante", f.extraPhone.text.toString().ifBlank { null }?.let(::groupPhone), Step.COMPANION_PHONE))
+            }
+            else -> Unit
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Color.White).systemBarsPadding()) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp)) { BackCircle({ onAction(RegistrationAction.OnSummaryBack) }, icon = FpcIcons.ArrowBack) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Text(
+                if (state.editing) "Datos de ${form.fullName.substringBefore(' ')}" else "Revisa la ficha",
+                style = Fpc.Display,
+                color = Fpc.Ink,
+                modifier = Modifier.padding(start = Fpc.Page, end = Fpc.Page, top = 28.dp, bottom = 18.dp),
+            )
+            rows.forEachIndexed { i, row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = Fpc.Page, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(row.label, style = Fpc.BodyMedium, color = Fpc.Ink)
+                        Text(row.value ?: "Sin registrar", style = Fpc.Small, color = Fpc.Text2, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    Text(
+                        if (row.value == null) "Agregar" else "Editar",
+                        style = Fpc.SmallStrong.copy(textDecoration = TextDecoration.Underline),
+                        color = Fpc.Ink,
+                        modifier = Modifier.clickable { onAction(RegistrationAction.OnEdit(row.step)) }.padding(8.dp),
+                    )
+                }
+                if (i < rows.size - 1) Hairline(Modifier.padding(horizontal = Fpc.Page))
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        PillButton(
+            if (state.editing) "Guardar cambios" else "Guardar ficha",
+            { onAction(RegistrationAction.OnSave) },
+            style = PillStyle.Primary,
+            enabled = form.fullName.isNotBlank(),
+            loading = state.saving,
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+        )
+    }
+}
+
+// ------------------------------------------------------------------ ficha guardada
+
+@Composable
+private fun SavedHub(saved: SavedUi, onAction: (RegistrationAction) -> Unit, onExit: () -> Unit) {
+    BackHandler(onBack = onExit)
+    val consentPending = saved.requiresConsent && saved.consent == ConsentStatus.PENDING
+    val refused = saved.consent == ConsentStatus.REFUSED
+    val examsLocked = saved.requiresConsent && saved.consent != ConsentStatus.SIGNED
+    Column(Modifier.fillMaxSize().background(Color.White).systemBarsPadding()) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp)) { BackCircle(onExit) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Fpc.Page)) {
+            Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(20.dp).clip(CircleShape).background(Fpc.Ink), contentAlignment = Alignment.Center) {
+                    Icon(FpcIcons.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("Ficha guardada · se envía sola, aun sin señal", style = Fpc.Meta, color = Fpc.Text2)
+            }
+            Text("¿Qué sigue con ${saved.firstName}?", style = Fpc.Display, color = Fpc.Ink, modifier = Modifier.padding(top = 14.dp))
+            UnderlineLink("Ver su ficha", { onAction(RegistrationAction.OnViewRecord) }, Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (saved.requiresConsent) {
+                    NextCard(
+                        icon = FpcIcons.Pen,
+                        title = "Consentimiento",
+                        detail = when (saved.consent) {
+                            ConsentStatus.SIGNED -> "Firmado"
+                            ConsentStatus.REFUSED -> "No aceptó participar"
+                            ConsentStatus.PENDING -> "Que lea o escuche el texto y firme en el teléfono"
+                        },
+                        tag = if (consentPending) "Primero" else null,
+                        done = !consentPending,
+                    ) { onAction(RegistrationAction.OnOpenSection(RecordSection.CONSENT)) }
+                }
+                if (saved.surveyQuestions > 0 && !refused) {
+                    NextCard(
+                        icon = FpcIcons.Survey,
+                        title = "Encuesta",
+                        detail = if (saved.surveyAnswered) "Respondida" else "${saved.surveyQuestions} preguntas",
+                        done = saved.surveyAnswered,
+                    ) { onAction(RegistrationAction.OnOpenSection(RecordSection.SURVEY)) }
+                }
+                if (saved.screening != null && !examsLocked) {
+                    NextCard(
+                        icon = FpcIcons.Flask,
+                        title = "Pruebas de tamizaje",
+                        detail = if (saved.examsDone) "Registradas" else saved.screening,
+                        done = saved.examsDone,
+                    ) { onAction(RegistrationAction.OnOpenSection(RecordSection.EXAMS)) }
+                }
+            }
+            if (saved.screening != null && examsLocked && !refused) {
+                Text("Disponible cuando firme el consentimiento:", style = Fpc.Section, color = Fpc.Ink, modifier = Modifier.padding(top = 32.dp, bottom = 14.dp))
+                Box(Modifier.alpha(0.38f)) {
+                    NextCard(FpcIcons.Flask, "Pruebas de tamizaje", saved.screening, onClick = null)
+                }
+            }
+            Text(
+                "Lo que falte se completa después desde su ficha, en el orden que quieras.",
+                style = Fpc.Meta,
+                color = Fpc.Text3,
+                modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
+            )
+        }
+        PillButton(
+            "Registrar a otra persona",
+            { onAction(RegistrationAction.OnRegisterAnother) },
+            leading = FpcIcons.User,
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+        )
+    }
+}
+
+@Composable
+private fun NextCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    detail: String,
+    tag: String? = null,
+    done: Boolean = false,
+    onClick: (() -> Unit)?,
+) {
+    val shape = RoundedCornerShape(Fpc.CardRadius)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, Fpc.Line, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = Fpc.Section, color = Fpc.Ink)
+                if (tag != null) {
+                    Spacer(Modifier.width(8.dp))
+                    FpcTag(tag, tone = TagTone.Dark)
+                }
+                if (done) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(FpcIcons.Check, null, tint = Fpc.Green, modifier = Modifier.size(16.dp))
+                }
+            }
+            Text(detail, style = Fpc.Meta, color = Fpc.Text2, modifier = Modifier.padding(top = 4.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Icon(icon, null, tint = Fpc.Ink, modifier = Modifier.size(34.dp))
+    }
+}
+

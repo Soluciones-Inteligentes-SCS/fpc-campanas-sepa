@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Campañas FPC</string>
+    <string name="app_name">Campañas</string>
 
     <string name="tab_today">Hoy</string>
     <string name="tab_campaigns">Campañas</string>

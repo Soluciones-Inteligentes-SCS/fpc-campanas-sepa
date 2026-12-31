@@ -10,6 +10,7 @@ import pe.fpc.campanas.core.data.connectivity.ConnectivityObserver
 import pe.fpc.campanas.core.data.remote.ActivityDto
 import pe.fpc.campanas.core.data.remote.CampaignDto
 import pe.fpc.campanas.core.data.remote.CancerTypeDto
+import pe.fpc.campanas.core.data.remote.GroupTestDto
 import pe.fpc.campanas.core.data.remote.ConsentTemplateDto
 import pe.fpc.campanas.core.data.remote.CostCenterDto
 import pe.fpc.campanas.core.data.remote.ExamDto
@@ -95,6 +96,8 @@ internal class MockSyncRemoteDataSource(
             district = "La Esperanza",
             interventions = listOf("AWARENESS"),
             surveyIds = listOf("ENC-001", "ENC-002"),
+            // Charla con test impreso antes y después: así la demo muestra el test grupal.
+            groupTest = GroupTestDto(maxScore = 20),
         ),
         CampaignDto(
             id = "CAM-019", name = "Caravana Sur", type = "Caravanas", form = "CHILD",

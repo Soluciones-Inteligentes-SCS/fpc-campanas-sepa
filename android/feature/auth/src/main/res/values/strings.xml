@@ -1,57 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="auth_login_title">Iniciar sesión</string>
-    <string name="auth_subtitle">Fundación Peruana de Cáncer · Campañas de salud</string>
-    <string name="auth_step_credentials">1 Ingreso</string>
-    <string name="auth_step_pin">2 PIN</string>
-    <string name="auth_email_label">Usuario o correo</string>
-    <string name="auth_email_placeholder">nombre@fpc.org.pe</string>
-    <string name="auth_password_label">Contraseña</string>
-    <string name="auth_password_placeholder">Su contraseña</string>
-    <string name="auth_code_label">Código de la campaña</string>
-    <string name="auth_code_placeholder">Ej. 8E5RBN</string>
-    <string name="auth_code_helper">Promotores: se lo da su coordinador. Coordinadores, administradores y quien tiene acceso permanente pueden dejarlo vacío.</string>
-    <string name="auth_continue">Ingresar</string>
-    <string name="auth_login_hint">Necesita señal solo esta vez. Después abrirá la app con un PIN, también sin internet.</string>
-    <string name="auth_offline">Sin conexión. Para ingresar la primera vez necesita internet.</string>
-    <string name="auth_error_email">Escriba su usuario o correo.</string>
-    <string name="auth_error_password">La contraseña debe tener al menos 6 caracteres.</string>
-    <string name="auth_error_credentials">Usuario o contraseña incorrectos.</string>
-    <string name="auth_error_disabled">Su cuenta está desactivada. Hable con su coordinador.</string>
-    <string name="auth_error_out_of_period">Su cuenta no está activa en estas fechas. Hable con su coordinador.</string>
-    <string name="auth_error_mobile_disabled">Su cuenta no tiene habilitada la app de campo. Pida que la habiliten en la web.</string>
-    <string name="auth_error_code_required">Escriba el código de la campaña. Si es coordinador, su cuenta está limitada a campañas: pida el código o acceso permanente.</string>
-    <string name="auth_error_code_invalid">El código no es de ninguna campaña. Revíselo con su coordinador.</string>
-    <string name="auth_error_not_assigned">No está en el equipo de «%1$s». Pida a su coordinador que lo agregue.</string>
-    <string name="auth_error_window_future">Su acceso a «%1$s» empieza el %2$s.</string>
-    <string name="auth_error_window_past">Su acceso a «%1$s» terminó el %2$s.</string>
-    <string name="auth_error_window">Su acceso a «%1$s» no está abierto hoy.</string>
+    <string name="auth_error_email">Escribe tu correo.</string>
+    <string name="auth_error_password">La contraseña tiene al menos 6 caracteres.</string>
+    <string name="auth_error_credentials">Correo o contraseña incorrectos.</string>
+    <string name="auth_error_disabled">Tu cuenta está desactivada. Habla con tu coordinador.</string>
+    <string name="auth_error_out_of_period">Tu cuenta no está activa en estas fechas. Habla con tu coordinador.</string>
+    <string name="auth_error_mobile_disabled">Tu cuenta no tiene habilitada la app de campo. Pide que la habiliten en el portal.</string>
+    <string name="auth_error_code_required">Escribe el código de la campaña. Te lo da tu coordinador.</string>
+    <string name="auth_error_code_invalid">Ese código no es de ninguna campaña. Revísalo con tu coordinador.</string>
+    <string name="auth_error_not_assigned">No estás en el equipo de «%1$s». Pide a tu coordinador que te agregue.</string>
+    <string name="auth_error_window_future">Tu acceso a «%1$s» empieza el %2$s.</string>
+    <string name="auth_error_window_past">Tu acceso a «%1$s» terminó el %2$s.</string>
+    <string name="auth_error_window">Tu acceso a «%1$s» no está abierto hoy.</string>
     <plurals name="auth_error_too_many">
-        <item quantity="one">Demasiados intentos. Vuelva a intentar en %1$d minuto.</item>
-        <item quantity="other">Demasiados intentos. Vuelva a intentar en %1$d minutos.</item>
+        <item quantity="one">Demasiados intentos. Vuelve a intentar en %1$d minuto.</item>
+        <item quantity="other">Demasiados intentos. Vuelve a intentar en %1$d minutos.</item>
     </plurals>
-    <string name="auth_mock_hint">Modo de prueba: contraseña %1$s · código %2$s</string>
-
-    <string name="auth_pin_create_title">Cree su PIN</string>
-    <string name="auth_pin_create_subtitle">Con estos 4 dígitos abrirá la app, aunque no tenga señal.</string>
-    <string name="auth_pin_confirm_title">Repita su PIN</string>
-    <string name="auth_pin_confirm_subtitle">Escríbalo otra vez para confirmar.</string>
-    <string name="auth_pin_unlock_title">Hola, %1$s</string>
-    <string name="auth_pin_unlock_title_anon">Escriba su PIN</string>
-    <string name="auth_pin_unlock_subtitle">Escriba su PIN para continuar.</string>
-    <string name="auth_pin_label">PIN de 4 dígitos</string>
-    <string name="auth_pin_restart">Elegir otro PIN</string>
-    <string name="auth_pin_forgot">Olvidé mi PIN</string>
-    <string name="auth_pin_error_weak">Ese PIN es muy fácil de adivinar. Elija otro.</string>
-    <string name="auth_pin_error_mismatch">Los PIN no coinciden. Empiece de nuevo.</string>
-    <plurals name="auth_pin_error_wrong">
-        <item quantity="one">PIN incorrecto. Le queda %1$d intento antes de tener que ingresar de nuevo con el código.</item>
-        <item quantity="other">PIN incorrecto. Le quedan %1$d intentos.</item>
-    </plurals>
-    <string name="auth_pin_access_until">Puede usar la app hasta el %1$s.</string>
-    <string name="auth_pin_access_ended">Su acceso terminó el %1$s. Puede abrir la app para subir lo que tenga pendiente, pero no registrar participantes nuevos.</string>
-    <string name="auth_signout_title">¿Ingresar de nuevo?</string>
-    <string name="auth_signout_body">Se cerrará la sesión en este teléfono. Para volver a entrar necesitará señal, su contraseña y el código de la campaña. Los registros sin subir no se pierden: suben cuando vuelva a ingresar.</string>
-    <string name="auth_signout_confirm">Cerrar sesión</string>
-    <string name="auth_signout_cancel">Cancelar</string>
 </resources>

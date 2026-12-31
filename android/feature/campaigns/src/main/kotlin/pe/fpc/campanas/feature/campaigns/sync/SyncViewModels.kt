@@ -180,6 +180,7 @@ data class AccountState(
     val updating: Boolean = false,
     val message: UiText? = null,
     val confirmLogout: Boolean = false,
+    val accessUntil: kotlin.time.Instant? = null,
 )
 
 /** Cuenta (M-70) y «Listo para salir» (M-71): ¿puedo irme a zona sin señal? */
@@ -195,13 +196,14 @@ class AccountViewModel(
     val state: StateFlow<AccountState> = combine(
         combine(campaignRepository.campaigns, campaignRepository.surveys, campaignRepository.consentTemplates) { c, s, t -> Triple(c, s, t) },
         records.records,
-        auth.currentUser,
+        combine(auth.currentUser, auth.accessUntil) { u, a -> u to a },
         syncRepository.status,
         ui,
-    ) { (campaigns, surveys, templates), all, user, status, ui ->
+    ) { (campaigns, surveys, templates), all, (user, until), status, ui ->
         val today = today()
         ui.copy(
             user = user,
+            accessUntil = until,
             status = status,
             readiness = ReadinessUi(
                 campaigns = campaigns.size,

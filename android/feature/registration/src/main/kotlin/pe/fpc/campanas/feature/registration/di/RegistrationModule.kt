@@ -26,8 +26,6 @@ val registrationModule = module {
             workdayRepository = get(),
             authRepository = get(),
             syncRepository = get(),
-            audio = get(),
-            signatureEncoder = get(),
         )
     }
     viewModel { params ->

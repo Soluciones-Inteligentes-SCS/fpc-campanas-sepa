@@ -1,15 +1,11 @@
 package pe.fpc.campanas.feature.registration
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import pe.fpc.campanas.core.model.MissingItem
-import pe.fpc.campanas.feature.registration.form.AudioUi
-import pe.fpc.campanas.feature.registration.form.ConsentTextUi
+import pe.fpc.campanas.core.model.ConsentStatus
+import pe.fpc.campanas.core.model.RecordSection
 import pe.fpc.campanas.feature.registration.form.FormChoices
-import pe.fpc.campanas.feature.registration.form.FormContext
-import pe.fpc.campanas.feature.registration.form.FormAction
 
 data class RegistrationArgs(
     val activityId: String,
@@ -18,26 +14,46 @@ data class RegistrationArgs(
     val document: String?,
 )
 
-/** Pasos del registro (M-50 a M-55). Los que no aplican a la actividad no aparecen. */
-enum class RegStep { DOCUMENT, PERSON, CONSENT, EXAMS, SURVEY, REVIEW }
+/**
+ * Preguntas del registro, una por tarjeta (propuesta en Lienzo, pantallas 01 a 10b). Las que no
+ * aplican no aparecen: el número sin documento, el acompañante que firma si es mayor, el seguro
+ * en campañas de sensibilización y los datos de contacto según cómo se la contacta.
+ */
+enum class Step {
+    DOC_TYPE, DOC_NUMBER, NAME, SEX, AGE, GUARDIAN_NAME, GUARDIAN_RELATION, INSURANCE,
+    CONTACT, PHONE, COMPANION_NAME, COMPANION_RELATION, COMPANION_PHONE,
+}
 
-enum class RegSheet { PHONE_READBACK, NO_TESTS, REFUSE }
+/** Cómo se contacta a la persona para avisarle resultados o citas. */
+enum class ContactMode { SELF, COMPANION, HEALTH_CENTER }
+
+/** Tipo de documento elegido; [NONE] = no tiene documento. */
+enum class DocChoice { DNI, CE, CPP, NONE }
 
 /** La misma persona ya registrada (búsqueda por documento, FL-03). */
 @Immutable
 data class MatchUi(
     val recordId: String,
     val name: String,
-    /** «Día 1 · Huancané · 13/12» */
+    /** «Día 1 · Huancané» */
     val where: String,
     val sameActivity: Boolean,
 )
 
+/** «Ficha guardada» (pantalla 12): qué sigue con la persona. */
 @Immutable
-sealed interface RegOutcome {
-    data class Saved(val recordId: String, val name: String, val hasFinding: Boolean) : RegOutcome
-    data class Closed(val name: String) : RegOutcome
-}
+data class SavedUi(
+    val recordId: String,
+    val name: String,
+    val firstName: String,
+    val requiresConsent: Boolean,
+    val consent: ConsentStatus,
+    val surveyQuestions: Int,
+    val surveyAnswered: Boolean,
+    /** «Mama · Cuello uterino»; `null` si la actividad no tamiza. */
+    val screening: String?,
+    val examsDone: Boolean,
+)
 
 @Immutable
 data class RegistrationState(
@@ -46,75 +62,60 @@ data class RegistrationState(
     val missingActivity: Boolean = false,
     /** Su acceso a la campaña no está abierto (ventana o periodo): no puede registrar. */
     val accessClosed: Boolean = false,
+    /** Corrige los datos de una ficha ya guardada (desde su resumen). */
+    val editing: Boolean = false,
     val campaignName: String = "",
     val activityLabel: String = "",
-    val context: FormContext = FormContext(),
-    val steps: ImmutableList<RegStep> = persistentListOf(RegStep.DOCUMENT),
-    val step: RegStep = RegStep.DOCUMENT,
-    val questionIndex: Int = 0,
+    /** Centro de salud de la actividad: se comunica con quien no tiene celular. */
+    val healthCenter: String = "",
+    val awareness: Boolean = false,
+    val steps: ImmutableList<Step> = persistentListOf(Step.DOC_TYPE),
+    val index: Int = 0,
+    val summary: Boolean = false,
+    /** Se entró a una pregunta desde el resumen: al confirmar se vuelve allí. */
+    val fromSummary: Boolean = false,
+    val docChoice: DocChoice? = null,
+    val contact: ContactMode? = null,
     val choices: FormChoices = FormChoices(),
     val minor: Boolean = false,
     val matches: ImmutableList<MatchUi> = persistentListOf(),
-    val documentError: Boolean = false,
-    val nameError: Boolean = false,
-    val ageError: Boolean = false,
-    val phoneError: Boolean = false,
-    val extraPhoneError: Boolean = false,
-    val companionError: Boolean = false,
-    val signatureError: Boolean = false,
-    val showLegal: Boolean = false,
-    val consentText: ConsentTextUi? = null,
-    /** Nombre de quien firma y a quién se entrega el teléfono. */
-    val signerName: String = "",
-    val sheet: RegSheet? = null,
-    /** «987 654 321» para leer en voz alta (FM-33). */
-    val phoneReadback: String = "",
-    val missing: ImmutableList<MissingItem> = persistentListOf(),
-    /** Se llegó a este paso desde Revisar: Continuar vuelve allí. */
-    val returnToReview: Boolean = false,
-    val audio: AudioUi = AudioUi(),
+    /** Error de la pregunta actual. */
+    val error: String? = null,
+    /** Cambia con cada error para repetir el temblor de la tarjeta. */
+    val errorTick: Int = 0,
     val saving: Boolean = false,
-    val outcome: RegOutcome? = null,
+    val saved: SavedUi? = null,
 ) {
-    val stepNumber: Int get() = steps.indexOf(step) + 1
-    val stepCount: Int get() = steps.size
+    val step: Step get() = steps.getOrElse(index) { steps.last() }
     val blockingMatch: MatchUi? get() = matches.firstOrNull { it.sameActivity }
 }
 
 sealed interface RegistrationAction {
-    data class Form(val action: FormAction) : RegistrationAction
-    data object OnContinue : RegistrationAction
-    data object OnBack : RegistrationAction
+    data class OnDocChoice(val choice: DocChoice) : RegistrationAction
+    data class OnSex(val sex: pe.fpc.campanas.core.model.Sex) : RegistrationAction
+    data class OnInsurance(val insurance: pe.fpc.campanas.core.model.Insurance) : RegistrationAction
+    data class OnGuardianRelation(val relation: String) : RegistrationAction
+    data class OnContact(val mode: ContactMode) : RegistrationAction
+    data class OnCompanionRelation(val relation: String) : RegistrationAction
+    data object OnNext : RegistrationAction
+    data object OnPrevious : RegistrationAction
+    data object OnFinish : RegistrationAction
+    data class OnEdit(val step: Step) : RegistrationAction
+    data object OnSummaryBack : RegistrationAction
+    data object OnSave : RegistrationAction
     data class OnUseMatch(val recordId: String) : RegistrationAction
     data class OnOpenMatch(val recordId: String) : RegistrationAction
-    data object OnConfirmPhone : RegistrationAction
-    data object OnFixPhone : RegistrationAction
-    data object OnNoTests : RegistrationAction
-    data object OnDismissSheet : RegistrationAction
-    data class OnSign(val signature: ImageBitmap?) : RegistrationAction
-    data object OnRefuse : RegistrationAction
-    data object OnConfirmRefuse : RegistrationAction
-    data object OnToggleLegal : RegistrationAction
-    data class OnAnswer(val option: String) : RegistrationAction
-    data object OnSkipQuestion : RegistrationAction
-    data class OnJumpTo(val item: MissingItem) : RegistrationAction
-    data class OnEditStep(val step: RegStep) : RegistrationAction
-    data object OnRecordClick : RegistrationAction
-    data class OnPermissionResult(val granted: Boolean) : RegistrationAction
-    data object OnPlayAudio : RegistrationAction
-    data object OnDeleteAudio : RegistrationAction
-    data object OnSave : RegistrationAction
+    data object OnClose : RegistrationAction
 
-    /** Guarda al participante ya, con lo que tenga; lo demás se completa desde su ficha. */
-    data object OnSaveNow : RegistrationAction
-    data object OnRegisterAnother : RegistrationAction
+    // Ficha guardada
+    data class OnOpenSection(val section: RecordSection) : RegistrationAction
     data object OnViewRecord : RegistrationAction
-    data object OnGoToday : RegistrationAction
+    data object OnRegisterAnother : RegistrationAction
 }
 
 sealed interface RegistrationEvent {
     data object Exit : RegistrationEvent
     data class OpenRecord(val recordId: String) : RegistrationEvent
     data class RegisterAnother(val activityId: String) : RegistrationEvent
-    data object RequestMicPermission : RegistrationEvent
+    data class OpenSection(val recordId: String, val section: RecordSection) : RegistrationEvent
 }
