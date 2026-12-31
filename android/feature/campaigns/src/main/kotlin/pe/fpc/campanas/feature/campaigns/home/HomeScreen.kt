@@ -1,5 +1,9 @@
 package pe.fpc.campanas.feature.campaigns.home
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -101,8 +105,32 @@ private fun HomeSkeleton() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeContent(state: HomeState, onAction: (HomeAction) -> Unit) {
+    // Deslizar hacia abajo desde arriba: actualiza con el servidor, como en la mayoría de apps.
+    val pull = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = state.refreshing,
+        onRefresh = { onAction(HomeAction.OnRefresh) },
+        state = pull,
+        modifier = Modifier.fillMaxSize().background(Color.White),
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pull,
+                isRefreshing = state.refreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = Color.White,
+                color = Fpc.Red,
+            )
+        },
+    ) {
+        HomeBody(state, onAction)
+    }
+}
+
+@Composable
+private fun HomeBody(state: HomeState, onAction: (HomeAction) -> Unit) {
     Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(start = Fpc.Page, end = Fpc.Page, top = 28.dp)) {
             Text(state.date, style = Fpc.Meta, color = Fpc.Text2)

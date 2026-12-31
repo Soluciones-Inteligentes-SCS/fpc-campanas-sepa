@@ -1,5 +1,6 @@
 package pe.fpc.campanas.feature.campaigns.home
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
@@ -45,6 +46,7 @@ import kotlin.time.Instant
 private val Spanish = Locale.forLanguageTag("es-PE")
 
 private const val SNAPSHOT = "home"
+private const val MIN_REFRESH_MS = 600L
 private val SnapshotJson = Json { ignoreUnknownKeys = true }
 
 @Immutable
@@ -102,6 +104,8 @@ data class HomeState(
     /** Nunca se descargaron campañas: es la única vez que se pide red para registrar. */
     val neverSynced: Boolean = false,
     val downloading: Boolean = false,
+    /** Deslizar hacia abajo: envía lo pendiente y baja campañas y padrón del servidor. */
+    val refreshing: Boolean = false,
     val active: ActiveUi? = null,
     val campaigns: ImmutableList<CampaignMiniUi> = persistentListOf(),
     val upcoming: ImmutableList<UpcomingUi> = persistentListOf(),
@@ -121,6 +125,7 @@ sealed interface HomeAction {
     data object OnRegister : HomeAction
     data object OnSendNow : HomeAction
     data object OnDownload : HomeAction
+    data object OnRefresh : HomeAction
     data class OnResumeDraft(val draft: DraftUi) : HomeAction
     data object OnMessageShown : HomeAction
 }
@@ -156,6 +161,7 @@ class HomeViewModel(
         val sheet: String? = null,
         val chosen: String? = null,
         val downloading: Boolean = false,
+        val refreshing: Boolean = false,
         val sending: Boolean = false,
         val message: UiText? = null,
     )
@@ -207,6 +213,7 @@ class HomeViewModel(
             lastSync = lastSync?.let { relative(it, today) },
             neverSynced = lastCatalog == null && campaigns.isEmpty(),
             downloading = ui.downloading,
+            refreshing = ui.refreshing,
             active = active,
             campaigns = minis.toImmutableList(),
             upcoming = upcoming.sortedBy { it.startDate }.map { c ->
@@ -285,6 +292,7 @@ class HomeViewModel(
             HomeAction.OnRegister -> state.value.active?.let { send(HomeEvent.StartRegistration(it.activityId)) }
             HomeAction.OnSendNow -> sendNow()
             HomeAction.OnDownload -> download()
+            HomeAction.OnRefresh -> refresh()
             is HomeAction.OnResumeDraft -> send(HomeEvent.StartRegistration(action.draft.activityId, action.draft.recordId))
             HomeAction.OnMessageShown -> ui.update { it.copy(message = null) }
         }
@@ -318,6 +326,23 @@ class HomeViewModel(
             ui.update { it.copy(downloading = true) }
             val result = syncRepository.syncAll()
             ui.update { it.copy(downloading = false, message = (result as? Result.Failure)?.error?.toUiText()) }
+        }
+    }
+
+    private fun refresh() {
+        if (ui.value.refreshing) return
+        if (!connectivity.isOnlineNow()) {
+            ui.update { it.copy(message = UiText.Dynamic("Sin conexión. Ves lo último guardado en el teléfono.")) }
+            return
+        }
+        viewModelScope.launch {
+            ui.update { it.copy(refreshing = true) }
+            val started = TrustedClock.now()
+            val result = syncRepository.syncAll()
+            // Si responde muy rápido, el indicador igual se ve un momento: confirma que se actualizó.
+            val elapsed = (TrustedClock.now() - started).inWholeMilliseconds
+            if (elapsed < MIN_REFRESH_MS) delay(MIN_REFRESH_MS - elapsed)
+            ui.update { it.copy(refreshing = false, message = (result as? Result.Failure)?.error?.toUiText()) }
         }
     }
 
