@@ -1,3 +1,4 @@
+import { asegurarIdsCampanaUnicos } from '../services/campana-ids';
 import fs from 'fs';
 import path from 'path';
 import { initialSeedState, StoreState } from '../seed-data';
@@ -183,6 +184,7 @@ export function scoped(handler: RequestHandler): RequestHandler {
         if (!scope.dirty) return;
         if (readOnly) throw Error('Escritura inesperada');
         const { records: updated, ...data } = scope.state;
+        asegurarIdsCampanaUnicos(data.campanas ?? []);
         await db.query('UPDATE campanas.portal SET data=$1', [data]);
         for (const record of updated.slice().reverse()) {
           if (previous.get(record.clientId) !== JSON.stringify(record)) await persistRecord(db, record);
@@ -191,6 +193,13 @@ export function scoped(handler: RequestHandler): RequestHandler {
       if (ready) send(response);
     } catch (err) {
       console.error('Error procesando solicitud', (err as { code?: string }).code);
+      // Código de campaña repetido (validación del backend o restricción de la base).
+      const code = (err as { code?: string }).code;
+      if (!res.headersSent && (code === 'CAMPAIGN_ID_DUPLICATE' || code === '23505')) {
+        res.status(409);
+        send({ error: 'CAMPAIGN_ID_DUPLICATE' });
+        return;
+      }
       if (!res.headersSent && (err as { code?: string }).code === 'REFERRAL_LOCKED') {
         res.status(409);
         send({ error: 'REFERRAL_LOCKED' });
@@ -213,6 +222,7 @@ export function saveStore(): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
+  asegurarIdsCampanaUnicos(store.campanas);
   fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
 }
 

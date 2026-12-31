@@ -9,7 +9,7 @@ import { normalizarEncuestas } from '../services/encuestas.service';
 async function migrate() {
   await transaction(async (db) => {
     await db.query('SELECT pg_advisory_xact_lock(81237435)');
-    for (const file of ['001.sql', '002.sql', '003.sql'])
+    for (const file of ['001.sql', '002.sql', '003.sql', '004.sql', '005.sql'])
       await db.query(readFileSync(join(__dirname, file), 'utf8'));
     const actual = (await db.query('SELECT data FROM campanas.portal FOR UPDATE')).rows[0]?.data;
     if (actual) {
