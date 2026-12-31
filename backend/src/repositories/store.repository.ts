@@ -157,7 +157,8 @@ export function scoped(handler: RequestHandler): RequestHandler {
               ? req.body.clientIds.filter((id: unknown) => typeof id === 'string').slice(0, 1000)
               : []
             : null;
-        const all = ['/bootstrap', '/sync/pull', '/beneficiarios/import'].includes(req.path);
+        // La app baja el padrón por /participants: sin los registros respondía siempre vacío.
+        const all = ['/bootstrap', '/sync/pull', '/participants', '/beneficiarios/import'].includes(req.path);
         const field = readOnly ? "data - 'signatureBase64' - 'audioBase64'" : 'data';
         const records =
           all || selected
