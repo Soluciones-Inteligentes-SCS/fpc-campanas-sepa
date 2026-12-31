@@ -1,5 +1,10 @@
 package pe.fpc.campanas.feature.campaigns.home
 
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.serialization.json.Json
+import pe.fpc.campanas.core.data.snapshot.ScreenSnapshotStore
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +43,9 @@ import java.util.Locale
 import kotlin.time.Instant
 
 private val Spanish = Locale.forLanguageTag("es-PE")
+
+private const val SNAPSHOT = "home"
+private val SnapshotJson = Json { ignoreUnknownKeys = true }
 
 @Immutable
 data class ActivityOptionUi(
@@ -132,7 +141,16 @@ class HomeViewModel(
     private val syncRepository: SyncRepository,
     private val workContext: WorkContextRepository,
     private val connectivity: ConnectivityObserver,
+    private val snapshots: ScreenSnapshotStore,
 ) : ViewModel() {
+
+    /** Lo último que mostró Inicio (de hoy): se dibuja ya y los datos reales lo reemplazan. */
+    private val lastShown: HomeState? = snapshots.read(SNAPSHOT)
+        ?.let { runCatching { SnapshotJson.decodeFromString<HomeSnapshot>(it) }.getOrNull() }
+        ?.takeIf { it.today == TrustedClock.today() }
+        ?.toState()
+
+    private val toSave = MutableStateFlow<HomeState?>(null)
 
     private data class Ui(
         val sheet: String? = null,
@@ -209,7 +227,16 @@ class HomeViewModel(
             chosen = ui.chosen,
             message = ui.message,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
+    }.onEach { toSave.value = it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), lastShown ?: HomeState())
+
+    init {
+        // Se guarda un momento después del último cambio, no en cada emisión.
+        toSave.filterNotNull()
+            .debounce(1_000)
+            .onEach { snapshots.write(SNAPSHOT, SnapshotJson.encodeToString(HomeSnapshot.of(it, TrustedClock.today()))) }
+            .launchIn(viewModelScope)
+    }
 
     private fun Campaign.toMini(today: String, selected: String?, examNames: Map<String, String>): CampaignMiniUi {
         val todays = listOf(this).activitiesOn(today).map { it.activity }

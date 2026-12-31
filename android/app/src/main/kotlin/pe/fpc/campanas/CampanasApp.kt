@@ -1,5 +1,7 @@
 package pe.fpc.campanas
 
+import org.koin.core.context.GlobalContext
+import pe.fpc.campanas.core.database.CampanasDatabase
 import android.app.Application
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -31,5 +33,8 @@ class CampanasApp : Application() {
                 contactModule,
             )
         }
+        // La base está cifrada: abrirla (derivar la clave) lleva cientos de ms. Se abre en paralelo
+        // mientras se dibuja la primera pantalla, así Inicio la encuentra lista y no espera.
+        Thread({ runCatching { GlobalContext.get().get<CampanasDatabase>().openHelper.writableDatabase } }, "db-warmup").start()
     }
 }

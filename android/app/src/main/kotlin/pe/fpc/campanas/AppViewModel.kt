@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pe.fpc.campanas.core.data.connectivity.ConnectivityObserver
@@ -47,20 +48,21 @@ class AppViewModel(
     connectivity: ConnectivityObserver,
 ) : ViewModel() {
 
+    // La sesión se lee de un archivo pequeño (milisegundos). El estado de envío sale de la base
+    // cifrada, que tarda en abrirse: no se espera por él para decidir qué pantalla mostrar.
+    private val session = combine(authRepository.currentUser, authRepository.accessUntil) { user, until ->
+        when {
+            user == null -> SessionUi.LoggedOut
+            until != null && until < TrustedClock.now() -> SessionUi.Ended(until)
+            else -> SessionUi.LoggedIn(user, until)
+        }
+    }
+
     val state: StateFlow<AppState> = combine(
-        authRepository.currentUser,
-        authRepository.accessUntil,
-        syncRepository.status,
-    ) { user, until, sync ->
-        AppState(
-            session = when {
-                user == null -> SessionUi.LoggedOut
-                until != null && until < TrustedClock.now() -> SessionUi.Ended(until)
-                else -> SessionUi.LoggedIn(user, until)
-            },
-            sync = sync,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppState())
+        session,
+        syncRepository.status.onStart { emit(SyncStatus()) },
+    ) { session, sync -> AppState(session, sync) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppState())
 
     init {
         // Al ingresar o recuperar la red se sube lo pendiente.

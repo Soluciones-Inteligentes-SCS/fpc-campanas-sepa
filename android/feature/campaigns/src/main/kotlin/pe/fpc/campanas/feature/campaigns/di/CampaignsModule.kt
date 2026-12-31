@@ -10,7 +10,7 @@ import pe.fpc.campanas.feature.campaigns.sync.DaySummaryViewModel
 import pe.fpc.campanas.feature.campaigns.sync.SyncViewModel
 
 val campaignsModule = module {
-    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { CampaignsViewModel(get(), get(), get()) }
     viewModel { params -> CampaignDetailViewModel(params.get(), get(), get(), get(), get()) }
     viewModel { SyncViewModel(get(), get(), get()) }
