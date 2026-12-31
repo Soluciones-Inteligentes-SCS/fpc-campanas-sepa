@@ -9,6 +9,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import pe.fpc.campanas.core.data.snapshot.ScreenSnapshotStore
 import pe.fpc.campanas.core.data.BuildConfig
 import pe.fpc.campanas.core.data.connectivity.AndroidConnectivityObserver
 import pe.fpc.campanas.core.data.connectivity.ConnectivityObserver
@@ -78,9 +79,10 @@ val dataModule = module {
     // Trabajo que no debe cancelarse al salir de una pantalla (p. ej. subir tras guardar).
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single { RecordFileStore(androidContext()) }
+    single { ScreenSnapshotStore(androidContext()) }
 
     // Lambdas explícitas: los constructores tienen un `clock` con valor por defecto.
-    single<AuthRepository> { DefaultAuthRepository(get(), get(), get()) }
+    single<AuthRepository> { DefaultAuthRepository(get(), get(), get(), get()) }
     single<CampaignRepository> { DefaultCampaignRepository(get(), get(), get(), get()) }
     single<WorkdayRepository> { DefaultWorkdayRepository(get(), get()) }
     single<RecordRepository> { DefaultRecordRepository(get(), get(), get()) }

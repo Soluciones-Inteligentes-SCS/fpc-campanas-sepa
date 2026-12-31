@@ -1,5 +1,11 @@
 package pe.fpc.campanas.feature.campaigns.home
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import pe.fpc.campanas.core.designsystem.component.Skeleton
+import pe.fpc.campanas.core.designsystem.theme.CampanasTheme
+import pe.fpc.campanas.core.designsystem.theme.FpcMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +40,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
+import pe.fpc.campanas.core.designsystem.component.SwapText
 import pe.fpc.campanas.core.designsystem.component.Callout
 import pe.fpc.campanas.core.designsystem.component.ChoiceRow
 import pe.fpc.campanas.core.designsystem.component.EmptyBlock
@@ -49,9 +56,12 @@ fun HomeRoot(
     snackbarHostState: SnackbarHostState,
     onStartRegistration: (activityId: String, recordId: String?) -> Unit,
     modifier: Modifier = Modifier,
+    onFirstContent: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Ya leyó lo guardado en el teléfono: la app puede quitar la pantalla de inicio del sistema.
+    LaunchedEffect(state.loading) { if (!state.loading) onFirstContent() }
     val resources = LocalContext.current.resources
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
@@ -68,7 +78,32 @@ fun HomeRoot(
 
 @Composable
 fun HomeScreen(state: HomeState, onAction: (HomeAction) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
+    // Lo normal es que la pantalla de inicio del sistema cubra la lectura. Si tarda más, un
+    // esqueleto en vez de estados vacíos falsos, y luego el contenido aparece con un fundido.
+    Crossfade(
+        targetState = state.loading,
+        animationSpec = if (CampanasTheme.reducedMotion) snap() else tween(FpcMotion.REVEAL, easing = FpcMotion.Ease),
+        modifier = modifier,
+        label = "homeReveal",
+    ) { loading ->
+        if (loading) HomeSkeleton() else HomeContent(state, onAction)
+    }
+}
+
+@Composable
+private fun HomeSkeleton() {
+    Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = Fpc.Page)) {
+        Skeleton(Modifier.padding(top = 32.dp).width(170.dp).height(16.dp), radius = 6.dp)
+        Skeleton(Modifier.padding(top = 14.dp).width(210.dp).height(40.dp))
+        Skeleton(Modifier.padding(top = 24.dp).fillMaxWidth().height(76.dp), radius = 24.dp)
+        Skeleton(Modifier.padding(top = 28.dp).fillMaxWidth().height(200.dp), radius = 24.dp)
+        Skeleton(Modifier.padding(top = 16.dp).fillMaxWidth().height(92.dp), radius = 24.dp)
+    }
+}
+
+@Composable
+private fun HomeContent(state: HomeState, onAction: (HomeAction) -> Unit) {
+    Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(start = Fpc.Page, end = Fpc.Page, top = 28.dp)) {
             Text(state.date, style = Fpc.Meta, color = Fpc.Text2)
             Text(if (state.firstName.isBlank()) "Hola" else "Hola, ${state.firstName}", style = Fpc.Display, color = Fpc.Ink, modifier = Modifier.padding(top = 4.dp))
@@ -137,7 +172,7 @@ private fun Status(state: HomeState, onAction: (HomeAction) -> Unit) {
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            SwapText(
                 when {
                     offline -> "Sin conexión"
                     state.sending -> "Enviando…"
@@ -156,7 +191,7 @@ private fun Status(state: HomeState, onAction: (HomeAction) -> Unit) {
                 )
             }
             if (state.problems > 0) Text("${state.problems} con problemas: revisa su ficha", style = Fpc.Meta, color = Fpc.RedText, modifier = Modifier.padding(top = 2.dp))
-            Text(
+            SwapText(
                 state.lastSync?.let { "Última sincronización: $it" } ?: "Todavía no se sincronizó",
                 style = Fpc.Meta,
                 color = Fpc.Text2,

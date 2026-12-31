@@ -6,6 +6,7 @@ import pe.fpc.campanas.core.common.EmptyResult
 import pe.fpc.campanas.core.common.Error
 import pe.fpc.campanas.core.common.asEmptyResult
 import pe.fpc.campanas.core.common.onSuccess
+import pe.fpc.campanas.core.data.snapshot.ScreenSnapshotStore
 import pe.fpc.campanas.core.data.remote.AuthRemoteDataSource
 import pe.fpc.campanas.core.data.session.SessionStorage
 import pe.fpc.campanas.core.data.time.TrustedClock
@@ -56,6 +57,7 @@ internal class DefaultAuthRepository(
     private val remote: AuthRemoteDataSource,
     private val session: SessionStorage,
     private val recordDao: RecordDao,
+    private val snapshots: ScreenSnapshotStore,
 ) : AuthRepository {
 
     override val currentUser: Flow<User?> = session.user
@@ -85,6 +87,8 @@ internal class DefaultAuthRepository(
         if (refresh != null) remote.logout(refresh)
         // Privacidad: el padrón ajeno sin cambios locales no queda en el teléfono.
         recordDao.deleteAll(recordDao.cleanRosterIds(user?.id.orEmpty()))
+        // Lo último que mostraba Inicio era de esta persona: no debe verlo quien ingrese después.
+        snapshots.clear()
         session.clear()
     }
 }

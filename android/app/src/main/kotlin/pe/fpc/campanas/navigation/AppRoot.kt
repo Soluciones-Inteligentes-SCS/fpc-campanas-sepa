@@ -26,6 +26,7 @@ import androidx.navigation3.ui.NavDisplay
 import org.koin.compose.viewmodel.koinViewModel
 import pe.fpc.campanas.AppViewModel
 import pe.fpc.campanas.SessionUi
+import pe.fpc.campanas.core.designsystem.theme.CampanasTheme
 import pe.fpc.campanas.core.model.RecordSection
 import pe.fpc.campanas.core.model.UserRole
 import pe.fpc.campanas.core.navigation.CampaignKey
@@ -58,16 +59,18 @@ import kotlin.time.Instant
  * ficha y sus partes van encima de la app, sin barra inferior.
  */
 @Composable
-fun AppRoot(viewModel: AppViewModel = koinViewModel()) {
+fun AppRoot(onFirstContent: () -> Unit = {}, viewModel: AppViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val session = state.session
 
     when (session) {
+        // Mientras se lee la sesión sigue la pantalla de inicio del sistema (MainActivity).
         SessionUi.Loading -> {
             Box(Modifier.fillMaxSize().background(Color.White))
             return
         }
         is SessionUi.Ended -> {
+            LaunchedEffect(Unit) { onFirstContent() }
             AccessEndedScreen(longDate(session.endedAt), state.sync.pending + state.sync.problems, onLoginAgain = viewModel::loginAgain)
             return
         }
@@ -88,6 +91,11 @@ fun AppRoot(viewModel: AppViewModel = koinViewModel()) {
         }
         if (!loggedIn) tab = TopLevelTab.TODAY
     }
+
+    // Ingreso, bienvenida o una pantalla restaurada no esperan datos de Inicio: se muestran ya.
+    // Inicio avisa por su cuenta cuando tiene lo último guardado.
+    val top = backStack.lastOrNull()
+    LaunchedEffect(top) { if (top != MainKey) onFirstContent() }
 
     fun back() {
         if (backStack.size > 1) backStack.removeLastOrNull()
@@ -128,9 +136,13 @@ fun AppRoot(viewModel: AppViewModel = koinViewModel()) {
         onDispose { }
     }
 
+    val reducedMotion = CampanasTheme.reducedMotion
     NavDisplay(
         backStack = backStack,
         onBack = { back() },
+        transitionSpec = { pageForward(reducedMotion) },
+        popTransitionSpec = { pageBack(reducedMotion) },
+        predictivePopTransitionSpec = { pageBack(reducedMotion) },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
@@ -153,6 +165,7 @@ fun AppRoot(viewModel: AppViewModel = koinViewModel()) {
             }
             entry<MainKey> {
                 MainScreen(
+                    onFirstContent = onFirstContent,
                     tab = tab,
                     onTabChange = { tab = it },
                     onStartRegistration = { activity, draft -> register(activity, draft) },

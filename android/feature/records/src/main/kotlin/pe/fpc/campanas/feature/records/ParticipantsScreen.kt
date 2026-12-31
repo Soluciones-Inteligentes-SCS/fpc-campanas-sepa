@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import pe.fpc.campanas.core.designsystem.theme.CampanasTheme
+import pe.fpc.campanas.core.designsystem.theme.FpcMotion
 import pe.fpc.campanas.core.designsystem.component.BackCircle
 import pe.fpc.campanas.core.designsystem.component.ChoiceRow
 import pe.fpc.campanas.core.designsystem.component.EmptyBlock
@@ -94,6 +97,7 @@ fun ParticipantsScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val fixed = state.fixedCampaign
+    val reduced = CampanasTheme.reducedMotion
     Column(modifier.fillMaxSize().background(Color.White)) {
         if (onBack != null) Row(Modifier.padding(start = 16.dp, top = 12.dp)) { BackCircle(onBack) }
         Column(Modifier.padding(start = Fpc.Page, end = Fpc.Page, top = if (onBack != null) 12.dp else 28.dp)) {
@@ -156,8 +160,22 @@ fun ParticipantsScreen(
             ) {}
             else -> LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp)) {
                 items(state.items, key = { it.id }) { p ->
-                    PersonRow(p) { onAction(ParticipantsAction.OnOpen(p.id)) }
-                    Hairline()
+                    // Al filtrar o buscar, las filas entran y salen con un fundido y las demás se
+                    // acomodan a su nuevo lugar («List row enter and exit» de transitions.dev).
+                    Column(
+                        if (reduced) {
+                            Modifier
+                        } else {
+                            Modifier.animateItem(
+                                fadeInSpec = tween(FpcMotion.ROW_ENTER, easing = FpcMotion.Ease),
+                                placementSpec = tween(FpcMotion.ROW_ENTER, easing = FpcMotion.Ease),
+                                fadeOutSpec = tween(FpcMotion.ROW_EXIT, easing = FpcMotion.Ease),
+                            )
+                        },
+                    ) {
+                        PersonRow(p) { onAction(ParticipantsAction.OnOpen(p.id)) }
+                        Hairline()
+                    }
                 }
                 item { Spacer(Modifier.height(20.dp)) }
             }

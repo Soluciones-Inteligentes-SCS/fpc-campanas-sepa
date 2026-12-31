@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import pe.fpc.campanas.core.designsystem.R
 import pe.fpc.campanas.core.designsystem.icon.CampanasIcons
+import pe.fpc.campanas.core.designsystem.theme.FpcMotion
 import pe.fpc.campanas.core.designsystem.theme.CampanasTheme
 
 /**
@@ -256,7 +257,12 @@ internal fun Modifier.pressScale(interaction: MutableInteractionSource): Modifie
     val reduced = CampanasTheme.reducedMotion
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reduced) 0.97f else 1f,
-        animationSpec = if (reduced) snap() else tween(150),
+        // Se hunde rápido al tocar y vuelve un poco más lento (Button press de transitions.dev).
+        animationSpec = when {
+            reduced -> snap()
+            pressed -> tween(FpcMotion.PRESS, easing = FpcMotion.Ease)
+            else -> tween(FpcMotion.RELEASE, easing = FpcMotion.Ease)
+        },
         label = "pressScale",
     )
     return graphicsLayer {
